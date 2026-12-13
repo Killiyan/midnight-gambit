@@ -635,8 +635,75 @@ export function openDiceDesign(campaign = false) {
 /* Roll Preparation and Playback
 ==============================================================================================================================================*/
 // Translate Foundry results into physics dice, load their textures, then run playback and pointer interaction.
-let current;
-export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
+const activePreviews = new Set();
+
+// Compare projected positions so rolls can share the tray even after a viewport resize.
+function dieFootprint(die, layout) {
+  const [x, y, z] = die.p;
+  return {
+    x: layout.origin + x * layout.scale,
+    y: (y - z * cameraLift(die)) * layout.scale,
+    radius: die.scale * layout.scale * (die.kept ? 1.4 : 1.2)
+  };
+}
+
+function findClearDicePosition(die, layout, olderDice, dice) {
+  const {x, y, radius} = dieFootprint(die, layout);
+  const overlaps = (dx, dy, obstacles) => obstacles.some(other =>
+    (x + dx - other.x) ** 2 + (y + dy - other.y) ** 2 < (radius + other.radius) ** 2);
+  if (!overlaps(0, 0, olderDice)) return;
+
+  const obstacles = [...olderDice, ...dice.filter(other => other !== die)
+    .map(other => dieFootprint(other, layout))];
+  // Try nearby openings first and cap the search for crowded trays.
+  for (let ring = 1; ring <= 6; ring++) {
+    for (let direction = 0; direction < 12; direction++) {
+      const angle = direction * Math.PI / 6;
+      const dx = Math.cos(angle) * ring * radius;
+      const dy = Math.sin(angle) * ring * radius;
+      if (x + dx - radius < layout.left || x + dx + radius > layout.right ||
+        y + dy - radius < 0 || y + dy + radius > layout.height ||
+        overlaps(dx, dy, obstacles)) continue;
+      return [die.p[0] + dx / layout.scale, die.p[1] + dy / layout.scale, die.p[2]];
+    }
+  }
+}
+
+function drawRollPortrait(ctx, die, portrait, initial, opacity, offsetX, offsetY) {
+  const [x, y, z] = die.p;
+  const radius = die.scale * 0.5;
+  const centerX = x + die.scale * offsetX;
+  const centerY = y - z * cameraLift(die) + die.scale * offsetY;
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.85)";
+  ctx.shadowBlur = 6;
+  ctx.shadowOffsetY = 4;  
+  ctx.beginPath();
+  ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#1a2030";
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  if (portrait) {
+    const size = Math.min(portrait.naturalWidth, portrait.naturalHeight);
+    ctx.drawImage(portrait, (portrait.naturalWidth - size) / 2, (portrait.naturalHeight - size) / 2,
+      size, size, centerX - radius, centerY - radius, radius * 2, radius * 2);
+  } else {
+    ctx.fillStyle = "#ffeedb";
+    ctx.font = `bold ${radius}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(initial, centerX, centerY);
+  }
+  ctx.restore();
+  ctx.strokeStyle = KEPT_GLOW;
+  ctx.lineWidth = Math.max(1, die.scale * 0.05);
+  ctx.stroke();
+  ctx.restore();
+}
+
+export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor = roller?.character) {
   // Expand a d100 into tens and ones while preserving whether the original result was kept.
   const pools = rolls.map(roll => (roll.dice ?? [])
     .filter(term => term.faces === 100 || Object.hasOwn(DICE_SHAPES, term.faces))
@@ -659,7 +726,6 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
     [...faceSets].map(async faceSet => [faceSet, await getCachedArtwork(design, faceSet)])
   ));
 
-  current?.close();
   const [initialLeft, initialRight] = trayEdges(window.innerWidth);
   const trayWidth = initialRight - initialLeft;
   const trayHeight = window.innerHeight;
@@ -671,6 +737,11 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
   canvas.setAttribute("aria-hidden", "true");
   canvas.className = "mg-dice-preview";
   document.body.append(canvas);
+  const styles = getComputedStyle(canvas);
+  const offsetX = parseFloat(styles.getPropertyValue("--mg-dice-portrait-offset-x"));
+  const offsetY = parseFloat(styles.getPropertyValue("--mg-dice-portrait-offset-y"));
+  const portraitOffsetX = Number.isFinite(offsetX) ? offsetX : 0;
+  const portraitOffsetY = Number.isFinite(offsetY) ? offsetY : -1;
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const {dice, frames, marks} = planDiceRoll(pools, trayWidth, trayHeight, reducedMotion);
@@ -678,13 +749,28 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
   const duration = frames.length / 120 * 1000;
   const listeners = new AbortController();
   const preview = {
+    footprints() {
+      if (!landed || !layout) return [];
+      return dice.filter(die => die.asleep && !die.held).map(die => dieFootprint(die, layout));
+    },
+    hitDie(event) {
+      if (!layout || event.clientX < layout.left || event.clientX >= layout.right ||
+        event.clientY < 0 || event.clientY >= layout.height) return;
+      const x = (event.clientX - layout.origin) / layout.scale;
+      const y = event.clientY / layout.scale;
+      return drawOrder.findLast(body => body.hitFaces?.some(face => containsPoint(face, x, y)));
+    },
     close() {
       listeners.abort();
       canvas.remove();
-      if (current === preview) current = null;
+      activePreviews.delete(preview);
     }
   };
-  current = preview;
+  activePreviews.add(preview);
+  const initial = (actor?.name || roller?.name || "?").trim().charAt(0).toUpperCase();
+  const portraitPath = actor?.img || roller?.avatar;
+  let portrait;
+  if (portraitPath) loadImage(portraitPath).then(image => { portrait = image; });
 
   let expires = started + duration + (reducedMotion ? 3500 : 9000);
   let lastStep = 0;
@@ -692,6 +778,8 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
   let landed = false;
   let drag;
   let layout;
+  const nudges = new Map();
+  let lastPlacementCheck = -Infinity;
   const capture = {capture: true, signal: listeners.signal};
   const consume = event => {
     event.preventDefault();
@@ -700,13 +788,14 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
 
   // Grab and move settled dice. Releasing a fast drag applies a flick to the live physics tray.
   window.addEventListener("pointerdown", event => {
-    if (!landed || reducedMotion || drag || !layout || event.button !== 0 ||
-      event.clientX < layout.left || event.clientX >= layout.right) return;
+    if (!landed || reducedMotion || drag || event.button !== 0) return;
+    const die = preview.hitDie(event);
+    if (!die) return;
+    // Later canvases paint on top, so only the frontmost die can be grabbed.
+    const front = [...activePreviews].findLast(candidate => candidate.hitDie(event));
+    if (front !== preview) return;
     const pointerX = (event.clientX - layout.origin) / layout.scale;
     const pointerY = event.clientY / layout.scale;
-    const die = [...drawOrder].reverse().find(body =>
-      body.hitFaces?.some(face => containsPoint(face, pointerX, pointerY)));
-    if (!die) return;
     consume(event);
     const [x, y, z] = die.p;
     const height = Math.max(z, die.scale * 1.45);
@@ -716,6 +805,7 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
       last: event.timeStamp, vx: 0, vy: 0
     };
     die.bounds = layout.bounds;
+    nudges.delete(die);
     die.played = true;
     die.p = [x, pointerY + drag.offsetY, height];
     die.held = true;
@@ -730,7 +820,8 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
     const [left, right, top, bottom] = die.bounds;
     const x = Math.max(left + margin, Math.min(right - margin,
       (event.clientX - layout.origin) / layout.scale + drag.offsetX));
-    const y = Math.max(top + margin, Math.min(bottom - margin, event.clientY / layout.scale + drag.offsetY));
+    const y = Math.max(top + margin, Math.min(bottom - margin,
+      event.clientY / layout.scale + drag.offsetY));
     const seconds = Math.max(0.008, (event.timeStamp - drag.last) / 1000);
     drag.vx = (x - die.p[0]) / seconds;
     drag.vy = (y - die.p[1]) / seconds;
@@ -760,7 +851,7 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
 
   // Fit the canvas to the viewport and clip drawing to the currently visible tray.
   function frame(now) {
-    if (current !== preview) return;
+    if (!activePreviews.has(preview)) return;
     if (!drag && now >= expires) {
       preview.close();
       return;
@@ -827,6 +918,40 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
         lastStep++;
       }
     }
+    if (landed) {
+      // Slide settled dice without rotating their faces or changing the roll result.
+      for (const [die, {from, to, start}] of nudges) {
+        if (!die.asleep || die.held) {
+          nudges.delete(die);
+          continue;
+        }
+        const progress = Math.min(1, (now - start) / 150);
+        const ease = 1 - (1 - progress) ** 2;
+        die.p = from.map((value, i) => value + (to[i] - value) * ease);
+        if (progress === 1) nudges.delete(die);
+      }
+      if (now - lastPlacementCheck >= 150) {
+        lastPlacementCheck = now;
+        const olderDice = [];
+        for (const other of activePreviews) {
+          if (other === preview) break;
+          olderDice.push(...other.footprints());
+        }
+        if (olderDice.length) {
+          for (const die of dice) {
+            if (!die.asleep || die.held || nudges.has(die)) continue;
+            const to = findClearDicePosition(die, layout, olderDice, dice);
+            if (!to) continue;
+            if (reducedMotion) die.p = to;
+            else {
+              nudges.set(die, {from: die.p, to, start: now});
+              // Reserve the destination for other dice choosing a spot in this frame.
+              olderDice.push(dieFootprint({...die, p: to}, layout));
+            }
+          }
+        }
+      }
+    }
     // Fade in kept-result feedback after landing and draw ground shadows underneath the dice.
     const reveal = Math.min(1, Math.max(0, (elapsed - duration) / 180));
     const phase = reducedMotion ? 0 : (Math.max(0, elapsed - duration) % KEPT_BORDER_PERIOD) / KEPT_BORDER_PERIOD;
@@ -836,6 +961,11 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user) {
     for (const die of drawOrder) {
       ctx.globalAlpha = fade * (die.kept ? 1 : 1 - 0.55 * reveal);
       drawDie(ctx, textures[die.faceSet ?? die.sides], die, marks[dice.indexOf(die)], reveal, phase, ratio * scale);
+    }
+    if (reveal > 0) {
+      for (const die of drawOrder) {
+        if (die.kept) drawRollPortrait(ctx, die, portrait, initial, fade * reveal, portraitOffsetX, portraitOffsetY);
+      }
     }
     ctx.restore();
     requestAnimationFrame(frame);
@@ -854,6 +984,7 @@ Hooks.on("createChatMessage", message => {
   const keptIndex = message.getFlag("midnight-gambit", "keptRollIndex");
   const rollerId = message.user?.id ?? message.user;
   const roller = game.users.get(rollerId) ?? null;
-  previewDiceRoll(rolls, rolls[keptIndex] ?? rolls[0], roller)
+  const actor = ChatMessage.getSpeakerActor(message.speaker) ?? roller?.character;
+  previewDiceRoll(rolls, rolls[keptIndex] ?? rolls[0], roller, actor)
     .catch(error => console.warn("Midnight Gambit dice preview failed", error));
 });

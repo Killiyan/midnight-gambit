@@ -291,17 +291,34 @@ function artworkRotation(die) {
 
 /* Tray Layout and Starting Throws
 ==============================================================================================================================================*/
-// Edit the size cap and gap limits here. Starting velocity and spin control the throw’s feel.
+const DEFAULT_DIE_SCALE = 40;
+const LARGE_ROLL_THRESHOLD = 8;
+const DIE_SPACING = 3.2;
+
 export function createDiceTray(pools, width, height, reducedMotion) {
-  const lane = height * 0.60 / pools.length;
-  // Tune the size cap first. The other limits let dice fit narrower trays or larger pools.
-  const scale = Math.min(40, width * 0.19 / Math.max(...pools.map(pool => pool.length)), lane * 0.16);
-  return pools.flatMap((pool, row) => pool.map((die, index) => {
+  const count = pools.reduce((total, pool) => total + pool.length, 0);
+  if (!count || width <= 0 || height <= 0) return [];
+  const sizeFactor = count < LARGE_ROLL_THRESHOLD ? 1 : Math.sqrt((LARGE_ROLL_THRESHOLD - 1) / count);
+  const trayWidth = width * 0.86;
+  let scale = Math.min(DEFAULT_DIE_SCALE * sizeFactor, trayWidth / 4);
+  let capacity;
+  let rowCount;
+  // Wrap long pools before shrinking to fit unusually constrained viewports.
+  while (true) {
+    capacity = Math.max(1, 1 + Math.floor((trayWidth / scale - 4) / DIE_SPACING));
+    rowCount = pools.reduce((total, pool) => total + Math.ceil(pool.length / capacity), 0);
+    if (rowCount * scale * 4 <= height * 0.9) break;
+    scale *= 0.9;
+  }
+  const rows = pools.flatMap(pool => Array.from({length: Math.ceil(pool.length / capacity)},
+    (_, row) => pool.slice(row * capacity, (row + 1) * capacity)));
+  const lane = Math.max(height * 0.60 / rowCount, scale * 4);
+  return rows.flatMap((pool, row) => pool.map((die, index) => {
     const direction = row % 2 ? -1 : 1;
-    const center = height * 0.49 + (row - (pools.length - 1) / 2) * lane;
+    const center = height * 0.49 + (row - (rowCount - 1) / 2) * lane;
     const bounds = [width * 0.07, width * 0.93, center - lane / 2, center + lane / 2];
     const x = reducedMotion ? width / 2 + (index - (pool.length - 1) / 2) * scale * 3
-      : (direction > 0 ? bounds[0] : bounds[1]) + direction * scale * (2 + index * 3.2);
+      : (direction > 0 ? bounds[0] : bounds[1]) + direction * scale * (2 + index * DIE_SPACING);
     const coin = die.sides === 2;
     return {
       ...die, shape: DICE_SHAPES[die.sides ?? 6], scale, bounds, row,
