@@ -1,0 +1,146 @@
+/* Sidebar Debuffs
+----------------------------------------------------------------------*/
+.mg-debuffs {
+	display: grid;
+	gap: .5rem;
+	padding: .5rem;
+	border: 1px solid $mg-blue-3;
+	border-radius: .35rem;
+	background: $mg-blue-5;
+
+	.mg-debuff-title {
+		margin: 0;
+		text-align: center;
+		color: $mg-ivory;
+	}
+
+	.mg-debuff-selection,
+	.mg-debuff-empty {
+		margin: 0;
+		text-align: center;
+		color: $mg-blue-1;
+	}
+
+	.mg-debuff-slider {
+		position: relative;
+		isolation: isolate;
+		display: grid;
+		place-items: center;
+		min-height: 8rem;
+		padding: .5rem;
+	}
+
+	.mg-debuff-controls {
+		display: flex;
+		justify-content: center;
+		gap: .35rem;
+
+		button {
+			width: 1.65rem;
+			min-height: 1.65rem;
+			padding: 0;
+			margin: 0;
+		}
+	}
+
+	.mg-debuff-reveal {
+		justify-self: center;
+		width: auto;
+
+		i { transition: transform .5s ease; }
+		&[aria-expanded="true"] i { transform: rotate(180deg); }
+	}
+
+	.mg-debuff-reveal-body {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows .5s ease;
+
+		&.is-open {
+			grid-template-rows: 1fr;
+		}
+
+		> .mg-debuff-grid {
+			min-height: 0;
+			overflow: hidden;
+		}
+	}
+
+	.mg-debuff-card {
+		display: grid;
+		justify-items: center;
+		align-content: center;
+		gap: .35rem;
+		width: min(100%, 11rem);
+		min-height: 7rem;
+		padding: .65rem .45rem;
+		border: 1px solid $mg-ivory-3;
+		border-radius: .35rem;
+		background: linear-gradient($mg-blue-4, $mg-blue-main);
+		color: $mg-ivory;
+		box-shadow: 0 3px 8px rgba($black, .45);
+		text-align: center;
+		overflow-wrap: anywhere;
+		animation: mg-debuff-card-reveal .2s ease-out;
+
+		> i {
+			font-size: 1.75rem;
+			color: $mg-ivory-3;
+		}
+
+		p {
+			margin: 0;
+			white-space: pre-wrap;
+		}
+
+		&.is-previous,
+		&.is-next {
+			position: absolute;
+			z-index: -1;
+			width: 58%;
+			opacity: .62;
+			animation: none;
+		}
+
+		&.is-previous { transform: translateX(-24%) scale(.88); }
+		&.is-next { transform: translateX(24%) scale(.88); }
+	}
+
+	.mg-debuff-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
+		gap: .25rem;
+
+		button {
+			width: 100%;
+			min-height: 2rem;
+			padding: 0;
+			margin: 0;
+			color: $mg-blue-1;
+			opacity: .6;
+
+			&:hover,
+			&:focus-visible,
+			&[data-add-debuff] {
+				opacity: 1;
+			}
+
+			&[aria-pressed="true"] {
+				opacity: 1;
+				color: $mg-ivory-3;
+				border-color: $mg-ivory-3;
+			}
+		}
+	}
+}
+
+@keyframes mg-debuff-card-reveal {
+	from { opacity: .55; transform: translateY(.2rem); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mg-debuffs .mg-debuff-card { animation: none; }
+	.mg-debuffs .mg-debuff-reveal-body,
+	.mg-debuffs .mg-debuff-reveal i { transition: none; }
+}

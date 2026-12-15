@@ -1,5 +1,6 @@
-import { MG_REACT_SKILLS } from "../attributes.js";
-import { mgRollAttribute, mgRollSkill } from "./mg-ui.js";
+import { MG_REACT_SKILLS, mgGetSkillAttribute } from "../attributes.js";
+import { mgApplyStrainAttributePenalty, mgGetStrainRollEffects } from "../roll-utils.js";
+import { mgActorHasSpark, mgRollAttribute, mgRollSkill } from "./mg-ui.js";
 
 const NS = "midnight-gambit";
 const CHANNEL = `system.${NS}`;
@@ -12,6 +13,10 @@ const SKILLS = {
   presence: ["command", "charm", "perform"],
   react: MG_REACT_SKILLS
 };
+const skillOptionKey = (attribute, skill) => attribute === "react" ? `react-${skill}` : skill;
+const optionOrder = Object.entries(SKILLS).flatMap(([attribute, skills]) => [
+  attribute, ...skills.map(skill => skillOptionKey(attribute, skill))
+]).concat("spark");
 const esc = value => String(value ?? "").replace(/[&<>"']/g, character => ({
   "&": "&amp;",
   "<": "&lt;",
@@ -23,12 +28,31 @@ const title = key => key.charAt(0).toUpperCase() + key.slice(1);
 const checkOptions = check => check.options ?? [{ key: check.key, attribute: !!check.attribute }];
 const skillKey = key => key.startsWith("react-") ? key.slice("react-".length) : key;
 const optionTitle = key => key.startsWith("react-") ? `React ${title(skillKey(key))}` : title(key);
+function rollOptionFormula(actor, option) {
+  if (!actor) return "";
+  const key = skillKey(option.key);
+  const system = actor.system;
+  const attribute = option.attribute ? key : key === "spark"
+    ? system?.sparkAttribute ?? "guile"
+    : mgGetSkillAttribute(key, option.key.startsWith("react-") ? "react" : undefined) ?? "guile";
+  const attributeModifier = Number(system?.attributes?.[attribute] ?? 0) + Number(system?.tempAttributeBonuses?.[attribute] ?? 0);
+  const strain = mgGetStrainRollEffects(actor, attribute);
+  const poolModifier = mgApplyStrainAttributePenalty(attributeModifier, strain);
+  const pool = `${2 + Math.abs(poolModifier)}d6`;
+  const skillModifier = option.attribute ? 0
+    : Number(system?.skills?.[key] ?? 0) + Number(system?.tempSkillBonuses?.[key] ?? 0);
+  const bonus = skillModifier ? ` ${skillModifier > 0 ? "+" : "−"} ${Math.abs(skillModifier)}` : "";
+  const keep = poolModifier < 0 ? " (KL2)" : "";
+  return `${pool}${bonus}${keep}`;
+}
 const validOption = option => {
   if (typeof option?.key !== "string") return false;
   if (option.attribute) return Object.hasOwn(SKILLS, option.key);
+  if (option.key === "spark") return true;
   if (option.key.startsWith("react-")) return MG_REACT_SKILLS.includes(skillKey(option.key));
   return Object.values(SKILLS).some(skills => skills.includes(option.key));
 };
+const actorCanRollOption = (actor, option) => option.key !== "spark" || (!!actor && mgActorHasSpark(actor));
 const state = () => game.settings.get(NS, "groupCheck");
 const authority = () => game.users.find(u => u.active && u.isGM)?.id;
 let panelInstance;
@@ -234,11 +258,12 @@ async function applyAction(packet) {
   if (packet.action === "start") {
     if (!user.isGM || state()?.active) return;
     const eligible = new Map(primaryCrewCharacters().map(actor => [actor.id, actor]));
-    const participants = [...new Set(packet.actorIds)].map(id => eligible.get(id)).filter(Boolean).map(actor => {
-      const owner = onlineRoller(actor);
-      return { actorId: actor.id, userId: owner.id, status: "Rolling", messageId: null, revision: 0 };
-    });
     const options = checkOptions(packet).filter(validOption).filter((option, index, all) => all.findIndex(other => other.key === option.key) === index);
+    const participants = [...new Set(packet.actorIds)].map(id => eligible.get(id))
+      .filter(actor => actor && options.some(option => actorCanRollOption(actor, option))).map(actor => {
+        const owner = onlineRoller(actor);
+        return { actorId: actor.id, userId: owner.id, status: "Rolling", messageId: null, revision: 0 };
+      });
     if (!participants.length || !options.length) return;
     await game.settings.set(NS, "groupCheck", { id: foundry.utils.randomID(), active: true, options, participants });
     return;
@@ -288,7 +313,7 @@ export function openGroupCheck() {
   const selectedOptions = new Map();
   const groups = Object.entries(SKILLS).map(([attribute, skills]) => {
     const choices = skills.map(key => {
-      const optionKey = attribute === "react" ? `react-${key}` : key;
+      const optionKey = skillOptionKey(attribute, key);
       return `<div class="mg-group-skill">
         <label>${title(key)}</label>
         <button type="button" data-key="${optionKey}" aria-label="Roll ${optionTitle(optionKey)}">
@@ -306,11 +331,19 @@ export function openGroupCheck() {
       <div class="mg-group-skill-grid">${choices}</div>
     </section>`;
   }).join("");
+  const spark = `<section class="mg-group-skill-section">
+    <div class="mg-group-attribute">
+      <label>Spark</label>
+      <button type="button" data-key="spark">
+        <i class="fa-solid fa-dice" aria-hidden="true"></i>
+      </button>
+    </div>
+  </section>`;
 
   setupPanel?.close();
   setupPanel = new GroupCheckPanel({
     title: "Group Check",
-    content: `<div class="mg-group-picker">${actors.map(a => row(a, "", "", `data-actor="${a.id}" aria-pressed="${selected.has(a.id)}"`)).join("")}</div><div class="mg-group-skills">${groups}</div>`,
+    content: `<div class="mg-group-picker">${actors.map(a => row(a, "", "", `data-actor="${a.id}" aria-pressed="${selected.has(a.id)}"`)).join("")}</div><div class="mg-group-skills">${groups}${spark}</div>`,
     
     render: html => {
       html.find("[data-actor]").on("click", event => {
@@ -335,7 +368,11 @@ export function openGroupCheck() {
       start.addEventListener("click", () => {
         if (!selected.size) return ui.notifications.warn("Select at least one character.");
         if (!selectedOptions.size) return ui.notifications.warn("Select at least one attribute or skill.");
-        request("start", { actorIds: [...selected], options: [...selectedOptions.values()] });
+        const options = [...selectedOptions.values()];
+        if (!actors.some(actor => selected.has(actor.id) && options.some(option => actorCanRollOption(actor, option)))) {
+          return ui.notifications.warn("None of the selected characters can roll the chosen options.");
+        }
+        request("start", { actorIds: [...selected], options });
         setupPanel?.close();
       });
     }
@@ -376,10 +413,28 @@ async function renderCheck() {
     content += renderTally(check.participants);
     if (game.user.isGM) content += '<button type="button" data-end>× End Check</button>';
   } else {
-    const choices = participant.status === "Rolling" ? checkOptions(check) : [{ key: participant.key ?? check.key }];
-    content = choices.map(option => row(actor, `+ ${optionTitle(option.key)}`, "", `data-roll="${esc(option.key)}" data-state="${participant.status.toLowerCase()}"`, "fa-dice")).join("");
+    const choices = participant.status === "Rolling"
+      ? checkOptions(check).filter(option => actorCanRollOption(actor, option))
+        .sort((a, b) => optionOrder.indexOf(a.key) - optionOrder.indexOf(b.key))
+      : [{ key: participant.key ?? check.key }];
+    content = choices.map(option => {
+      const formula = participant.status === "Rolling" ? rollOptionFormula(actor, option) : "";
+      return `<button type="button" class="mg-group-row" data-roll="${esc(option.key)}" data-state="${participant.status.toLowerCase()}">
+        <span class="mg-group-identity">
+          <strong>+ ${esc(optionTitle(option.key))}</strong>
+          ${formula ? `<small>${esc(formula)}</small>` : ""}
+        </span>
+        <b class="mg-group-result"><i class="fa-solid fa-dice" aria-hidden="true"></i></b>
+      </button>`;
+    }).join("");
     if (participant.status === "Rolling") content += '<div class="mg-group-actions"><button type="button" data-edge><i class="fa-solid fa-scythe" aria-hidden="true"></i> Edge</button><button type="button" data-skip><i class="fa-solid fa-forward" aria-hidden="true"></i> Skip</button></div>';
-    else content += '<div class="mg-last-roll-body mg-group-roll-body" data-roll-content></div><button type="button" data-keep><i class="fa-solid fa-lock"></i> Keep</button>';
+    else content += `<div class="mg-last-roll-body mg-group-roll-body" data-roll-content></div>
+      <button type="button" data-keep>
+        <svg class="mg-group-keep-wisp" aria-hidden="true" focusable="false">
+          <rect x="1" y="1" pathLength="100"></rect>
+        </svg>
+        <i class="fa-solid fa-lock" aria-hidden="true"></i> Keep
+      </button>`;
     if (game.user.isGM) content += '<button type="button" data-end>× End Check</button>';
   }
   const bind = async html => {
@@ -467,9 +522,6 @@ Hooks.once("init", () => {
 });
 Hooks.once("ready", () => {
   game.socket.on(CHANNEL, receive);
-  document.addEventListener("click", event => {
-    if (event.target.closest(".mg-group-check-launch")) openGroupCheck();
-  });
   renderCheck();
 });
 Hooks.on("createChatMessage", (message, options, userId) => {

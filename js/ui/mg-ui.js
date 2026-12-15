@@ -1,3 +1,4 @@
+import { bindDebuffs, renderDebuffs } from "./debuffs.js";
 import { MG_ATTRIBUTE_KEYS, MG_SKILL_BUCKETS, mgGetSkillAttribute } from "../attributes.js";
 import { mgAuraDisplayName, mgAuraReference, mgResolveAura, mgGetAuraEncounter, mgGetAuraPenalty, mgSetActiveAura, mgSetEncounterMember, mgClearAuraEncounter, mgReorderAuraEncounter } from "../actors/aura-encounter.js";
 import { evaluateRoll, mgApplyStrainAttributePenalty, mgGetStrainEffectBadge, mgGetStrainRollEffects } from "../roll-utils.js";
@@ -6,6 +7,7 @@ import { MGSidebarPopouts } from "./sidebar-popout.js";
 import { MGChatPopouts } from "./chat-popout.js";
 import { bindSheetPopouts } from "./sheet-popout.js";
 import { openDiceDesign } from "./dice-preview.js";
+import { openGroupCheck } from "./group-check.js";
 
 /* Midnight Gambit Custom UI
 ==============================================================================================================================================*/
@@ -872,7 +874,7 @@ function mgResolveSidebarGuises(actor) {
 	return guises;
 }
 
-function mgActorHasSpark(actor) {
+export function mgActorHasSpark(actor) {
 	const casterRank = type => (["full", "half", "caster"].includes(type ?? "none") ? 1 : 0);
 	const guises = mgResolveSidebarGuises(actor);
 
@@ -3141,6 +3143,7 @@ function mgRefreshCharacterSidebarActor(actorId) {
 globalThis.mgRefreshCharacterSidebarActor = mgRefreshCharacterSidebarActor;
 
 function mgBindCharacterSidebarContent(root) {
+	bindDebuffs(root, mgAttr);
 	const actor = mgGetCharacterSidebarActor(root);
 	if (!actor) return;
 
@@ -4054,6 +4057,8 @@ function mgRenderCharacterSidebar(actor) {
 				${mgRenderStrainRow("mortal", "MC", mortalCap, mortalTrack, mortalArmorLayer)}
 				${mgRenderStrainRow("soul", "SC", soulCap, soulTrack, soulArmorLayer)}
 			</div>
+
+			${renderDebuffs(actor, mgAttr)}
 
 			${mgRenderAccordion(actor, {
 				id: "resources",
@@ -5161,8 +5166,15 @@ function mgRenderDirectorPlaylistControl() {
 	`;
 }
 
+function mgLaunchGroupCheck(event) {
+	if (event.currentTarget.ownerDocument !== document) window.focus();
+	return openGroupCheck();
+}
+
 function mgBindGmSidebarContent(root) {
 	if (!game.user?.isGM) return;
+
+	root?.querySelector(".mg-group-check-launch")?.addEventListener("click", mgLaunchGroupCheck);
 
 	root?.querySelectorAll("[data-mg-difficulty]").forEach(button => {
 		button.addEventListener("click", async event => {
@@ -5335,6 +5347,8 @@ function mgRenderGmSidebarContent() {
 				open: true,
 				body: mgRenderDifficultyControl()
 			})}
+
+			${renderDebuffs(null, mgAttr, true)}
 
 			${mgRenderAccordion(null, {
 				id: "gm-auras",
