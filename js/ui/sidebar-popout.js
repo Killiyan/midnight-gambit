@@ -1,7 +1,7 @@
 /* External windows share the opener's game session; only the view is duplicated. */
 export class MGSidebarPopouts {
-	constructor({ getRoot, render, bind, tabs, normalize }) {
-		Object.assign(this, { getRoot, render, bind, tabs, normalize });
+	constructor({ getRoot, render, restoreDebuffs, bind, tabs, normalize }) {
+		Object.assign(this, { getRoot, render, restoreDebuffs, bind, tabs, normalize });
 		this.views = new Map();
 		this.detached = null;
 		window.addEventListener("pagehide", () => this.closeAll());
@@ -164,7 +164,9 @@ export class MGSidebarPopouts {
 			return;
 		}
 		const scroll = body.scrollTop;
+		const previousDebuffs = body.querySelector(".mg-debuffs");
 		body.innerHTML = this.render(view.tabId);
+		if (previousDebuffs) this.restoreDebuffs(body, previousDebuffs);
 		const sidebar = view.root.querySelector("[data-mg-left-sidebar]");
 		sidebar.dataset.mgLeftSidebarTab = view.tabId;
 		for (const tab of this.tabs()) sidebar.classList.toggle(`is-${tab.id}-tab`, tab.id === view.tabId);

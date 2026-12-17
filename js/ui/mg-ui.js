@@ -1,4 +1,4 @@
-import { bindDebuffs, renderDebuffs } from "./debuffs.js";
+import { bindDebuffs, isDebuffActorUpdate, renderDebuffs, restoreDebuffPanel } from "./debuffs.js";
 import { MG_ATTRIBUTE_KEYS, MG_SKILL_BUCKETS, mgGetSkillAttribute } from "../attributes.js";
 import { mgAuraDisplayName, mgAuraReference, mgResolveAura, mgGetAuraEncounter, mgGetAuraPenalty, mgSetActiveAura, mgSetEncounterMember, mgClearAuraEncounter, mgReorderAuraEncounter } from "../actors/aura-encounter.js";
 import { evaluateRoll, mgApplyStrainAttributePenalty, mgGetStrainEffectBadge, mgGetStrainRollEffects } from "../roll-utils.js";
@@ -41,6 +41,7 @@ const mgLeftAccordionState = {};
 const mgSidebarPopouts = new MGSidebarPopouts({
 	getRoot: () => document.getElementById(MG_UI_ID),
 	render: tabId => mgRenderLeftSidebarContent(tabId),
+	restoreDebuffs: (body, previous) => restoreDebuffPanel(body, previous, mgAttr),
 	bind: (root, tabId) => mgBindLeftSidebarContent(root, tabId),
 	tabs: () => mgGetVisibleLeftSidebarTabs(),
 	normalize: tabId => mgNormalizeLeftSidebarTabId(tabId)
@@ -3036,7 +3037,9 @@ function mgRefreshLeftSidebarContent() {
 	const body = root?.querySelector("[data-sidebar-body]");
 	if (!root || !body) return;
 
+	const previousDebuffs = body.querySelector(".mg-debuffs");
 	body.innerHTML = mgRenderLeftSidebarContent(mgActiveSidebarTab);
+	restoreDebuffPanel(body, previousDebuffs, mgAttr);
 	mgBindLeftSidebarContent(root, mgActiveSidebarTab);
 }
 
@@ -3135,6 +3138,7 @@ function mgRefreshCharacterSidebarActor(actorId) {
 	if (!nextPanel) return false;
 
 	panel.replaceWith(nextPanel);
+	restoreDebuffPanel(nextPanel, panel.querySelector(".mg-debuffs"), mgAttr);
 	mgBindCharacterSidebarContent(root);
 	mgBindLeftSidebarAccordions(root);
 	return true;
@@ -5348,7 +5352,13 @@ function mgRenderGmSidebarContent() {
 				body: mgRenderDifficultyControl()
 			})}
 
-			${renderDebuffs(null, mgAttr, true)}
+			${mgRenderAccordion(null, {
+				id: "gm-debuffs",
+				title: "Debuffs",
+				icon: "fa-solid fa-angles-down",
+				open: false,
+				body: renderDebuffs(null, mgAttr, true)
+			})}
 
 			${mgRenderAccordion(null, {
 				id: "gm-auras",
@@ -5862,8 +5872,10 @@ for (const hook of mgPopoutRefreshHooks) Hooks.on(hook, () => {
 });
 Hooks.on("renderPlayers", mgRefreshDockedPlayersBox);
 Hooks.on("renderPlayerList", mgRefreshDockedPlayersBox);
-Hooks.on("updateActor", actor => {
+Hooks.on("updateActor", (actor, changes) => {
 	if (mgActiveSidebarTab !== "player") return;
+	if (Object.keys(changes).every(key => key === "_id" || key === "flags" || key.startsWith("flags.")) &&
+		isDebuffActorUpdate(changes)) return;
 	const sidebarActor = game.user?.character;
 
 	if (actor?.id === sidebarActor?.id) mgRefreshLeftSidebarContent();

@@ -520,7 +520,7 @@ body.mg-hud-enabled {
 		pointer-events: auto;
 
 		//Overriding Button stylings to make them less obnoxious on sidebar
-		button:not(.mg-slide-toggle):not(.mg-left-accordion-toggle):not(.sidebar-tab):not(.dot):not(.mg-scene-row):not(.mg-scene-context-button):not(.mg-scene-row-main):not(.mg-active-scene-card):not(.attribute-container):not(.skill-container):not(.open-sheet):not(.mg-playlist-sound-control):not(.mg-difficulty-button):not(.mg-director-aura-pill):not(.capacity-controls button):not(.edge-toggle) {
+		button:not(.mg-slide-toggle):not(.mg-left-accordion-toggle):not(.sidebar-tab):not(.dot):not(.mg-scene-row):not(.mg-scene-context-button):not(.mg-scene-row-main):not(.mg-active-scene-card):not(.attribute-container):not(.skill-container):not(.open-sheet):not(.mg-playlist-sound-control):not(.mg-difficulty-button):not(.mg-director-aura-pill):not(.capacity-controls button):not(.edge-toggle):not(.mg-debuff-reveal):not(.mg-debuff-controls button):not(.mg-debuff-grid button) {
 			background: $mg-blue-main;
 			border: 1px solid $mg-blue-main-2;
 
@@ -6302,6 +6302,7 @@ body:not(.mg-hud-enabled) #mg-ui-root {
 		left: 0;
 		top: 0;
 		opacity: 1;
+		pointer-events: none;
 		transition: opacity .5s ease, background .5s ease;
 	}
 
@@ -6309,13 +6310,15 @@ body:not(.mg-hud-enabled) #mg-ui-root {
 		display: flex;
 		align-items: center;
 		gap: 1rem;
-		@include oswald();
-		font-size: 1rem;
-		font-weight: 400;
+		@include tiller();
+		font-size: 1.125rem;
+		font-weight: 700;
 		font-style: normal;
 		@include mg-shadow();
+		text-transform: none;
 		position: relative;
 		z-index: 2;
+		line-height: 1;
 	}
 
 	i {

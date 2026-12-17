@@ -1,63 +1,275 @@
 /* Sidebar Debuffs
+==============================================================================================================================================*/
+
+/* After Gradient Mixin to inject easier
+----------------------------------------------------------------------*/
+@mixin gradient-after {
+	&::after {
+		content: '';
+		width: 100%;
+		height: 100%;
+		background: linear-gradient(
+			270deg,
+			rgba($mg-blue-main, 1) 0%,
+			rgba($mg-blue-main, 0) 25%,
+			rgba($mg-blue-main, 0) 35%,
+			rgba($mg-blue-main, 1) 100%
+		);
+		position: absolute;
+		left: 0;
+		top: 0;
+		opacity: 1;
+		transition: opacity .5s ease, background .5s ease;
+		pointer-events: none;
+	}
+}
+
+/* Container
 ----------------------------------------------------------------------*/
 .mg-debuffs {
 	display: grid;
-	gap: .5rem;
-	padding: .5rem;
-	border: 1px solid $mg-blue-3;
+	gap: 1rem;
+	margin: 0 1rem 1rem 1rem;
+	padding: 0;
+	border: 2px solid $mg-blue-3;
 	border-radius: .35rem;
 	background: $mg-blue-5;
+	overflow: hidden;
 
+	&[data-mg-debuffs="director"] {
+		margin: 0;
+	}
+
+	/* Title
+	----------------------------------------------------------------------*/	
 	.mg-debuff-title {
 		margin: 0;
-		text-align: center;
 		color: $mg-ivory;
-	}
-
-	.mg-debuff-selection,
-	.mg-debuff-empty {
-		margin: 0;
-		text-align: center;
-		color: $mg-blue-1;
-	}
-
-	.mg-debuff-slider {
+		padding: 1rem;
+		width: 100%;
 		position: relative;
-		isolation: isolate;
-		display: grid;
-		place-items: center;
-		min-height: 8rem;
-		padding: .5rem;
+		--mg-accordion-toggle-image: url("../assets/images/accordion-toggle.jpg");
+		background-image:
+			radial-gradient(circle at 50% 0%,
+			rgba(197, 212, 236, 0.22) 0%,
+			rgba(197, 212, 236, 0.10) 35%,
+			rgba(18, 33, 55, 0.00) 70%
+			),
+			var(--mg-accordion-toggle-image);
+		background-repeat: no-repeat;
+		background-size: cover, auto 115%;
+		background-position: center, 50% 34%;
+		background-blend-mode: soft-light, multiply;
+		background-color: $mg-blue-3;
+		transition:
+			background-color .5s ease,
+			background-position 2.5s cubic-bezier(.2, .8, .2, 1),
+			background-size 2.5s cubic-bezier(.2, .8, .2, 1),
+			color .5s ease,
+			border .5s ease;
+
+		span,
+		i {
+			position: relative;
+			z-index: 3;
+			@include mg-shadow();
+		}
+
+		i {
+			font-size: 1.5rem;
+			color: $mg-blue-2;
+		}
+
+		span {
+			font-size: 1.125rem;
+			color: $mg-blue-1;
+			@include tiller();
+		}
+
+		//Gradient Mixin
+		@include gradient-after();	
 	}
 
-	.mg-debuff-controls {
-		display: flex;
-		justify-content: center;
-		gap: .35rem;
+	/* GM Token Selection and Empty text
+	----------------------------------------------------------------------*/
+	.has-empty-message {
+		color: $mg-blue-1;
+		margin: 0;
+		padding: 0;
 
-		button {
-			width: 1.65rem;
-			min-height: 1.65rem;
+		.mg-debuff-card-slot-inner,
+		.mg-debuff-empty {
 			padding: 0;
 			margin: 0;
 		}
 	}
 
+	.mg-debuff-selection {
+		display: flex;
+		align-items: center;
+		justify-content: flex-start;
+		gap: .5rem;
+		margin: 0;
+		padding: 1rem;
+		padding-left: calc(20% + 1rem);
+		--mg-accordion-toggle-image: url("../assets/images/accordion-toggle.jpg");
+		background-image:
+			radial-gradient(circle at 50% 0%,
+			rgba(197, 212, 236, 0.22) 0%,
+			rgba(197, 212, 236, 0.10) 35%,
+			rgba(18, 33, 55, 0.00) 70%
+			),
+			var(--mg-accordion-toggle-image);
+		background-repeat: no-repeat;
+		background-size: cover, auto 115%;
+		background-position: center, 50% 34%;
+		background-blend-mode: soft-light, multiply;
+		background-color: $mg-blue-3;
+		position: relative;
+		@include tiller();
+		font-size: 1.125rem;
+		font-weight: 700;
+		line-height: 1.1;
+		color: $mg-blue-1;
+		text-align: left;
+
+		.mg-debuff-selection-portrait {
+			flex: 0 0 auto;
+			width: 20%;
+			height: 100%;
+			object-fit: cover;
+			border: 0;
+			position: absolute;
+			top: 0;
+			left: 0;
+			z-index: 2;
+		}		
+
+		span {
+			position: relative;
+			z-index: 2;
+			@include mg-shadow();
+		}
+
+		@include gradient-after();
+	}
+
+	/* Debuff Card Slider container
+	----------------------------------------------------------------------*/	
+	.mg-debuff-slider {
+		position: relative;
+		isolation: isolate;
+		container-type: inline-size;
+		overflow-x: clip;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) min(58%, 11rem) minmax(0, 1fr);
+		column-gap: .375rem;
+		place-items: center;
+		padding: .5rem 0;
+
+		&:not(:has(.is-previous, .is-next)) {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		> * { 
+			grid-row: 1; 
+		}
+
+		&:has(.is-previous, .is-next) > :not(.is-previous, .is-next) { 
+			grid-column: 2; 
+		}
+	}
+
+	.mg-debuff-card-slot {
+		height: 0;
+		overflow: hidden;
+
+		&.is-open,
+		&.has-empty-message {
+			height: auto;
+		}
+	}
+
+	.mg-debuff-card-slot-inner {
+		display: grid;
+		min-height: 0;
+		overflow: hidden;
+		align-content: start;
+		gap: 1rem;
+		margin-bottom: 1rem;
+
+		.mg-debuff-player-reveal & > .mg-debuff-controls {
+			margin-bottom: 1rem;
+		}
+	}
+
+	.mg-debuff-controls {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        @include mg-border();
+        background: $mg-blue-4;
+        border-radius: .5rem;
+        overflow: hidden;
+        gap: 2px;
+		margin: 0 1rem;
+
+        button {
+          border-radius: 0;
+          width: 100%;
+          margin: 0;
+          background: $mg-blue-main;
+          font-size: 1.25rem;
+		  opacity: 1;
+
+          i {
+            color: $mg-blue-2;
+            margin: 0;
+          }
+
+          &:hover {
+            background: $mg-blue-5;
+
+            i {
+              color: $mg-green;
+            }
+          }
+
+		  &[disabled] {
+            background: $mg-blue-4;
+            pointer-events: none;
+
+            i {
+              color: $mg-blue-main-2;
+            }
+		  }
+		}
+	}
+
 	.mg-debuff-reveal {
 		justify-self: center;
-		width: auto;
+		width: calc(100% - 2rem);
+		margin: 0 1rem;
+		@include mg-border();
+		background: $mg-blue-main;
 
-		i { transition: transform .5s ease; }
-		&[aria-expanded="true"] i { transform: rotate(180deg); }
+		i { 
+			transition: transform .5s ease; 
+		}
+
+		&[aria-expanded="true"] i { 
+			transform: rotate(180deg); 
+		}
 	}
 
 	.mg-debuff-reveal-body {
 		display: grid;
 		grid-template-rows: 0fr;
-		transition: grid-template-rows .5s ease;
+		transition: grid-template-rows .5s ease, margin .5s ease;
+		margin-top: -1rem;
 
 		&.is-open {
 			grid-template-rows: 1fr;
+			margin-top: 0;
 		}
 
 		> .mg-debuff-grid {
@@ -67,57 +279,152 @@
 	}
 
 	.mg-debuff-card {
+		box-sizing: border-box;
+		min-width: 0;
+		position: relative;
+		z-index: 1;
 		display: grid;
 		justify-items: center;
 		align-content: center;
-		gap: .35rem;
+		gap: 1rem;
 		width: min(100%, 11rem);
 		min-height: 7rem;
-		padding: .65rem .45rem;
-		border: 1px solid $mg-ivory-3;
-		border-radius: .35rem;
-		background: linear-gradient($mg-blue-4, $mg-blue-main);
+		padding: 1.125rem;
+		border: 4px solid $mg-blue-1;
+		border-radius: .5rem;
+		overflow: hidden;
 		color: $mg-ivory;
 		box-shadow: 0 3px 8px rgba($black, .45);
 		text-align: center;
 		overflow-wrap: anywhere;
-		animation: mg-debuff-card-reveal .2s ease-out;
+		aspect-ratio: 5 / 7;
+		background-image: url(../assets/images/filigree-vert-blue.png);
+		background-color: $mg-blue-4;
+		background-size: 110%;
+		position: relative;
+		transition: border .5s ease, filter .5s ease;
 
-		> i {
-			font-size: 1.75rem;
-			color: $mg-ivory-3;
+		&:not(.is-next, .is-previous, .is-fading) {
+			border-color: $mg-green;
+
+			.mg-debuff-card-heading strong {
+				word-break: unset;
+				overflow-wrap: normal;
+			}
+		}	
+
+		&:after {
+			inset: 0;
+			background-color: $mg-blue-4;
+			mix-blend-mode: multiply;
+			content: '';
+			position: absolute;
+			opacity: .5;
+			pointer-events: none;
+		}
+
+		.mg-debuff-card-heading {
+			display: grid;
+			justify-items: center;
+			gap: 1rem;
+			min-width: 0;
+			position: relative;
+			z-index: 2;
+
+			strong {
+				@include tiller();
+				font-size: 1.15rem;
+				text-transform: uppercase;
+				letter-spacing: -0.02em;
+				color: $mg-blue-1;
+				line-height: 1.1;
+				transition: font-size .5s ease;
+			}
+
+			> i {
+				font-size: 1.75rem;
+				color: $mg-green;
+			}
 		}
 
 		p {
 			margin: 0;
 			white-space: pre-wrap;
+			font-size: .75rem;
+			line-height: 1.35;
+			position: relative;
+			z-index: 2;
+			color: $mg-blue-2;
 		}
 
 		&.is-previous,
-		&.is-next {
-			position: absolute;
-			z-index: -1;
-			width: 58%;
-			opacity: .62;
-			animation: none;
+		&.is-next,
+		&.is-fading {
+			z-index: 0;
+			width: min(48cqw, 9rem);
+			min-height: 0;
+			padding: .5rem;
+			filter: blur(.675px);
+
+			.mg-debuff-card-heading strong {
+				overflow-wrap: normal;
+				word-break: normal;
+			}		
 		}
 
-		&.is-previous { transform: translateX(-24%) scale(.88); }
-		&.is-next { transform: translateX(24%) scale(.88); }
+		&.is-fading {
+			position: absolute;
+			pointer-events: none;
+		}
+
+		&.is-previous {
+			grid-column: 1;
+			justify-self: end;
+		}
+
+		&.is-next {
+			grid-column: 3;
+			justify-self: start;
+		}
 	}
 
 	.mg-debuff-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(2rem, 1fr));
+		grid-template-columns: repeat(3, 1fr);
 		gap: .25rem;
+		margin: 0 1rem 1rem 1rem;
 
 		button {
 			width: 100%;
-			min-height: 2rem;
-			padding: 0;
+			min-height: 2.3925rem;
+			padding: .5rem;
 			margin: 0;
 			color: $mg-blue-1;
-			opacity: .6;
+			background-image: url(../assets/images/filigree-vert-blue.png);
+			background-color: $mg-blue-4;
+			background-size: 110%;
+			position: relative;
+			@include mg-border();
+			position: relative;
+			overflow: hidden;
+
+			i {
+				margin: 0;
+				font-size: 1.125rem;
+				color: $mg-blue-2;
+				position: relative;
+				z-index: 2;
+			}
+
+			&:after {
+				inset: 0;
+				background-color: $mg-blue-4;
+				mix-blend-mode: multiply;
+				content: '';
+				position: absolute;
+				opacity: .5;
+				pointer-events: none;
+			}			
 
 			&:hover,
 			&:focus-visible,
@@ -126,21 +433,17 @@
 			}
 
 			&[aria-pressed="true"] {
-				opacity: 1;
-				color: $mg-ivory-3;
-				border-color: $mg-ivory-3;
+				border-color: $mg-green;
+
+				i {
+					color: $mg-green;
+				}
 			}
 		}
 	}
 }
 
-@keyframes mg-debuff-card-reveal {
-	from { opacity: .55; transform: translateY(.2rem); }
-	to { opacity: 1; transform: translateY(0); }
-}
-
 @media (prefers-reduced-motion: reduce) {
-	.mg-debuffs .mg-debuff-card { animation: none; }
 	.mg-debuffs .mg-debuff-reveal-body,
 	.mg-debuffs .mg-debuff-reveal i { transition: none; }
 }
