@@ -382,6 +382,11 @@
                   data-key="spark"
                   data-base="{{lookup system.skills 'spark'}}">
                 {{lookup system.skills 'spark'}}
+                {{#if tempSkillBonuses.spark}}
+                  <span class="skill-temp-bonus" data-tooltip="Temporary Skill Bonus">
+                    {{#if (gte tempSkillBonuses.spark 0)}}+{{/if}}{{tempSkillBonuses.spark}}
+                  </span>
+                {{/if}}
               </div>
             </div>
 
@@ -452,6 +457,7 @@
             {{/if}}
           </div>
         {{/if}}
+        <div data-mg-sheet-debuffs></div>
       </div>
 
       <!--This is our Moves tab. It shows Signature Perk, and moves on the character sheet-->

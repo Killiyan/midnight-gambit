@@ -24,9 +24,10 @@
 	}
 }
 
-/* Container
+/* Debuffs Container
 ----------------------------------------------------------------------*/
-.mg-debuffs {
+.mg-debuffs,
+.mg-custom-debuffs {
 	display: grid;
 	gap: 1rem;
 	margin: 0 1rem 1rem 1rem;
@@ -40,7 +41,7 @@
 		margin: 0;
 	}
 
-	/* Title
+	/* Title with floral background
 	----------------------------------------------------------------------*/	
 	.mg-debuff-title {
 		margin: 0;
@@ -104,6 +105,8 @@
 		}
 	}
 
+	/* Token Selection for Director
+	----------------------------------------------------------------------*/
 	.mg-debuff-selection {
 		display: flex;
 		align-items: center;
@@ -203,6 +206,8 @@
 		}
 	}
 
+	/* Grid inside dropdown
+	----------------------------------------------------------------------*/	
 	.mg-debuff-controls {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
@@ -245,6 +250,8 @@
 		}
 	}
 
+	/* Debuffs interior Container
+	----------------------------------------------------------------------*/
 	.mg-debuff-reveal {
 		justify-self: center;
 		width: calc(100% - 2rem);
@@ -278,6 +285,8 @@
 		}
 	}
 
+	/* Individual Card Container
+	----------------------------------------------------------------------*/	
 	.mg-debuff-card {
 		box-sizing: border-box;
 		min-width: 0;
@@ -286,6 +295,8 @@
 		display: grid;
 		justify-items: center;
 		align-content: center;
+		align-content: safe center;
+		scrollbar-width: none;
 		gap: 1rem;
 		width: min(100%, 11rem);
 		min-height: 7rem;
@@ -297,12 +308,25 @@
 		box-shadow: 0 3px 8px rgba($black, .45);
 		text-align: center;
 		overflow-wrap: anywhere;
+		overflow-y: scroll;
 		aspect-ratio: 5 / 7;
-		background-image: url(../assets/images/filigree-vert-blue.png);
+		// Keep the tint on the card frame while its contents scroll.
+		background-image: linear-gradient(rgba($mg-blue-4, .5), rgba($mg-blue-4, .5)),
+			url("../assets/images/filigree-vert-blue.png");
+		background-blend-mode: multiply, normal;
+		background-attachment: scroll;
 		background-color: $mg-blue-4;
 		background-size: 110%;
 		position: relative;
 		transition: border .5s ease, filter .5s ease;
+
+		&[data-step]:not([inert]) {
+			cursor: pointer;
+		}		
+
+		&::-webkit-scrollbar {
+			display: none;
+		}		
 
 		&:not(.is-next, .is-previous, .is-fading) {
 			border-color: $mg-green;
@@ -312,16 +336,6 @@
 				overflow-wrap: normal;
 			}
 		}	
-
-		&:after {
-			inset: 0;
-			background-color: $mg-blue-4;
-			mix-blend-mode: multiply;
-			content: '';
-			position: absolute;
-			opacity: .5;
-			pointer-events: none;
-		}
 
 		.mg-debuff-card-heading {
 			display: grid;
@@ -445,5 +459,37 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.mg-debuffs .mg-debuff-reveal-body,
-	.mg-debuffs .mg-debuff-reveal i { transition: none; }
+	.mg-debuffs .mg-debuff-reveal i,
+	.mg-custom-debuffs .mg-debuff-reveal-body,
+	.mg-custom-debuffs .mg-debuff-reveal i { 
+		transition: none; 
+	}
+}
+
+.mg-custom-debuffs {
+	margin: .5rem 0 0;
+	padding-bottom: 1rem;
+	color: $mg-ivory;
+
+	.mg-custom-debuff-list {
+		display: grid;
+		gap: .25rem;
+		margin: 0 1rem;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.mg-custom-debuff-row {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: .5rem;
+		overflow-wrap: anywhere;
+
+		button {
+			width: auto;
+			margin: 0;
+			padding: 0 .4rem;
+		}
+	}
 }

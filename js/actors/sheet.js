@@ -11,6 +11,7 @@ import { MovesLibraryApplication } from "../library/moves-library.js";
 import { ItemsLibraryApplication } from "../library/items-library.js";
 import { MG_TOKEN_FRAMES, mgComposeAndStoreActorTokenImage, mgGetActorTokenPreviewBox, mgGetTokenFrame, mgGetTokenMinScale } from "../ui/token-frame.js";
 import { mgCreateInventoryItem, mgSanitizeInventoryItemData } from "../items/item-sheet.js";
+import { bindDebuffs, renderDebuffs, restoreDebuffPanel } from "../ui/debuffs.js";
 
 const MG_ACTOR_GUISE_IMAGE = "systems/midnight-gambit/assets/images/guise.jpg";
 const MG_ACTOR_DEFAULT_IMAGE = "icons/svg/mystery-man.svg";
@@ -7139,6 +7140,7 @@ async _mgOpenStatPicker({ title, current }) {
   /** Preserve scroll/tab position across re-renders + fix header paint glitches. */
   async _render(force, options = {}) {
     const bodyBefore = this.element?.[0]?.querySelector?.(".window-content");
+    const previousDebuffs = bodyBefore?.querySelector("[data-mg-sheet-debuffs] .mg-debuffs");
     const scrollTop = bodyBefore?.scrollTop ?? 0;
     const activeTab = this._mgGetActiveSheetTab();
 
@@ -7147,6 +7149,13 @@ async _mgOpenStatPicker({ title, current }) {
     this._mgRestoreSheetTab(activeTab);
 
     const bodyAfter = this.element?.[0]?.querySelector?.(".window-content");
+    const debuffMount = bodyAfter?.querySelector("[data-mg-sheet-debuffs]");
+    if (debuffMount && !debuffMount.firstElementChild) {
+      const escape = Handlebars.escapeExpression;
+      debuffMount.innerHTML = renderDebuffs(this.actor, escape, false, `sheet:${this.actor.uuid}`);
+      restoreDebuffPanel(debuffMount, previousDebuffs, escape);
+      bindDebuffs(debuffMount, escape, () => this.actor);
+    }
     if (bodyAfter) bodyAfter.scrollTop = scrollTop;
 
     // After Foundry finishes painting, nudge the header so text is always visible

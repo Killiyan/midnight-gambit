@@ -4,6 +4,7 @@ const SYSTEM = "midnight-gambit";
 const LIBRARY = "customDebuffs";
 const ACTIVE = "activeDebuffs";
 const DROP_TYPE = "MGDebuff";
+const PRIMARY_CARD = "[data-card-id]:not([data-step], [aria-hidden])";
 const TRACK_DEBUFFS = new Map([["mortal-track", "mortal"], ["soul-track", "soul"]]);
 
 const BUILT_INS = [
@@ -24,12 +25,13 @@ const BUILT_INS = [
 ].map(([id, name, icon, flavor]) => ({ id, name, icon, flavor }));
 
 const panels = new Set();
+const panelActors = new WeakMap();
 const focusedCards = new Map();
 const openGrids = new Set();
 const rotatingPanels = new WeakSet();
 const cleansingPanels = new WeakSet();
 
-function definitions() {
+export function definitions() {
 	return [...BUILT_INS, ...game.settings.get(SYSTEM, LIBRARY)];
 }
 
@@ -39,12 +41,17 @@ function getActor(context) {
 	return selected.length === 1 ? selected[0].actor : null;
 }
 
-function isAutomaticTrackDebuff(actor, id) {
+function getPanelActor(panel) {
+	const resolveActor = panelActors.get(panel);
+	return resolveActor ? resolveActor() : getActor(panel.dataset.mgDebuffs);
+}
+
+export function isAutomaticTrackDebuff(actor, id) {
 	const track = TRACK_DEBUFFS.get(id);
 	return !!track && mgGetStrainRollEffects(actor, track).diePenalty < 0;
 }
 
-function activeDebuffs(actor, library = definitions()) {
+export function activeDebuffs(actor, library = definitions()) {
 	const active = actor?.getFlag(SYSTEM, ACTIVE) ?? {};
 	return library.filter(({ id }) => active[id] === true || isAutomaticTrackDebuff(actor, id));
 }
@@ -53,9 +60,10 @@ function focusedIndex(actor, active) {
 	return Math.max(0, active.findIndex(({ id }) => id === focusedCards.get(actor.uuid)));
 }
 
-function renderCard(debuff, escape, extraClass = "") {
+export function renderCard(debuff, escape, extraClass = "") {
+	const step = extraClass === "is-previous" ? -1 : extraClass === "is-next" ? 1 : 0;
 	return `
-		<div class="mg-debuff-card ${extraClass}" data-card-id="${escape(debuff.id)}" ${extraClass ? 'aria-hidden="true"' : ""}>
+		<div class="mg-debuff-card ${extraClass}" data-card-id="${escape(debuff.id)}" ${step ? `role="button" tabindex="0" data-step="${step}" aria-label="Show ${escape(debuff.name)}"` : ""}>
 			<div class="mg-debuff-card-heading">
 				<i class="${escape(debuff.icon)}" aria-hidden="true"></i>
 				<strong>${escape(debuff.name)}</strong>
@@ -119,13 +127,39 @@ function renderContents(actor, context, escape) {
 	`;
 }
 
-export function renderDebuffs(actor, escape, director = false) {
-	const context = director ? "director" : escape(actor.id);
-	const target = director ? getActor(context) : actor;
-	return `<section class="mg-debuffs" data-mg-debuffs="${context}">${renderContents(target, context, escape)}</section>`;
+let customDebuffsOpen = false;
+
+function renderCustomDebuffList(escape) {
+	return `${game.settings.get(SYSTEM, LIBRARY).map(({ id, name, icon }) => `
+		<div class="mg-custom-debuff-row">
+			<i class="${escape(icon)}" aria-hidden="true"></i>
+			<span>${escape(name)}</span>
+			<button type="button" data-remove-debuff="${escape(id)}" title="Remove ${escape(name)}"
+				aria-label="Remove ${escape(name)}"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+		</div>
+	`).join("") || '<p>No custom debuffs</p>'}`;
 }
 
-async function changeDebuff(actor, id, mode) {
+function renderCustomDebuffs(escape) {
+	return `
+		<section class="mg-custom-debuffs">
+			<h3 class="mg-debuff-title"><i class="fa-solid fa-angles-down" aria-hidden="true"></i> <span>Custom Debuffs</span></h3>
+			<button type="button" class="mg-seeall-toggle mg-debuff-reveal mg-custom-debuff-toggle" aria-label="Custom Debuffs" aria-expanded="${customDebuffsOpen}">
+				<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+			</button>
+			<div class="mg-debuff-reveal-body mg-custom-debuff-reveal ${customDebuffsOpen ? "is-open" : ""}" ${customDebuffsOpen ? "" : "inert"}>
+				<div class="mg-custom-debuff-list">${renderCustomDebuffList(escape)}</div>
+			</div>
+		</section>`;
+}
+
+export function renderDebuffs(actor, escape, director = false, panelContext = actor?.id) {
+	const context = director ? "director" : panelContext;
+	const target = director ? getActor(context) : actor;
+	return `<section class="mg-debuffs" data-mg-debuffs="${escape(context)}">${renderContents(target, context, escape)}</section>${director && game.user.isGM ? renderCustomDebuffs(escape) : ""}`;
+}
+
+export async function changeDebuff(actor, id, mode) {
 	if (!actor?.isOwner || isAutomaticTrackDebuff(actor, id) || !definitions().some(debuff => debuff.id === id)) return;
 	const active = activeDebuffs(actor);
 	const index = active.findIndex(debuff => debuff.id === id);
@@ -201,8 +235,7 @@ const cardSlotAnimations = new WeakMap();
 
 function replaceSliderCards(slider, nextSlider, template, reducedMotion) {
 	const samePrimary = nextSlider.dataset.actorUuid === slider.dataset.actorUuid &&
-		slider.querySelector("[data-card-id]:not([aria-hidden])")?.dataset.cardId ===
-		nextSlider.querySelector("[data-card-id]:not([aria-hidden])")?.dataset.cardId;
+		slider.querySelector(PRIMARY_CARD)?.dataset.cardId === nextSlider.querySelector(PRIMARY_CARD)?.dataset.cardId;
 	const fading = new Set();
 	if (samePrimary && !reducedMotion) {
 		const sliderRect = slider.getBoundingClientRect();
@@ -230,6 +263,7 @@ function replaceSliderCards(slider, nextSlider, template, reducedMotion) {
 			});
 			card.classList.remove("is-previous", "is-next");
 			card.classList.add("is-fading");
+			card.inert = true;
 			Object.assign(card.style, {
 				left: "0",
 				top: "0",
@@ -285,12 +319,13 @@ function refreshPanel(panel, escape, revealCleanse = false) {
 	const focused = panel.ownerDocument.activeElement;
 	const buttons = [...panel.querySelectorAll("button")];
 	const focusIndex = buttons.indexOf(focused);
+	const focusedCardStep = panel.contains(focused) ? focused?.closest("[data-card-id][data-step]")?.dataset.step : null;
 	const context = panel.dataset.mgDebuffs;
 	const director = context === "director";
-	const actor = getActor(context);
+	const actor = getPanelActor(panel);
 	const slot = panel.querySelector(".mg-debuff-card-slot");
 	const slider = panel.querySelector(".mg-debuff-slider");
-	const primary = slider?.querySelector("[data-card-id]:not([aria-hidden])");
+	const primary = slider?.querySelector(PRIMARY_CARD);
 	const reducedMotion = panel.ownerDocument.defaultView.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	if (!revealCleanse && !reducedMotion && !rotatingPanels.has(panel) && actor && slot?.classList.contains("is-open") &&
 		slider?.dataset.actorUuid === actor.uuid && primary?.getBoundingClientRect().height &&
@@ -341,6 +376,10 @@ function refreshPanel(panel, escape, revealCleanse = false) {
 	}
 	if (focusIndex >= 0) {
 		panel.querySelectorAll("button")[focusIndex]?.focus({ preventScroll: true });
+	} else if (focusedCardStep) {
+		const enabledArrow = `button[data-step="${focusedCardStep}"]:enabled`;
+		(panel.querySelector(enabledArrow) ?? panel.querySelector("button[data-step]:enabled"))
+			?.focus({ preventScroll: true });
 	}
 }
 
@@ -360,7 +399,7 @@ async function rotateCards(panel, escape, direction, actor, nextId, revealCleans
 		return;
 	}
 
-	const outgoing = panel.querySelector("[data-card-id]:not([aria-hidden])");
+	const outgoing = panel.querySelector(PRIMARY_CARD);
 	const outgoingText = outgoing?.querySelector("p");
 	if (outgoingText) {
 		const heading = outgoing.querySelector(".mg-debuff-card-heading");
@@ -390,7 +429,7 @@ async function rotateCards(panel, escape, direction, actor, nextId, revealCleans
 		centerHeading.cancel();
 		outgoing.style.removeProperty("overflow");
 	}
-	if (!outgoing?.isConnected || getActor(panel.dataset.mgDebuffs)?.uuid !== actor.uuid) return;
+	if (!outgoing?.isConnected || getPanelActor(panel)?.uuid !== actor.uuid) return;
 
 	const previous = new Map();
 	for (const card of panel.querySelectorAll("[data-card-id]:not(.is-fading)")) {
@@ -403,7 +442,7 @@ async function rotateCards(panel, escape, direction, actor, nextId, revealCleans
 	focusedCards.set(actor.uuid, nextId);
 	refreshPanel(panel, escape, revealCleanse);
 
-	const incoming = panel.querySelector("[data-card-id]:not([aria-hidden])");
+	const incoming = panel.querySelector(PRIMARY_CARD);
 	const incomingText = incoming?.querySelector("p");
 	if (incomingText) incomingText.hidden = true;
 	const rotations = [];
@@ -447,6 +486,7 @@ async function rotateCards(panel, escape, direction, actor, nextId, revealCleans
 	// Let the old outer card finish leaving even after it drops out of the visible set.
 	for (const { card, rect } of previous.values()) {
 		card.setAttribute("aria-hidden", "true");
+		card.inert = true;
 		Object.assign(card.style, {
 			position: "absolute",
 			gridArea: "auto",
@@ -502,9 +542,41 @@ function refreshPanels(directorOnly = false) {
 	}
 }
 
-export function bindDebuffs(root, escape) {
+export function bindDebuffs(root, escape, resolveActor) {
+	for (const manager of root?.querySelectorAll(".mg-custom-debuffs:not([data-bound])") ?? []) {
+		manager.dataset.bound = "true";
+		manager.addEventListener("click", async event => {
+			const button = event.target.closest("button");
+			if (!button || !game.user.isGM) return;
+			if (button.classList.contains("mg-custom-debuff-toggle")) {
+				customDebuffsOpen = button.getAttribute("aria-expanded") !== "true";
+				button.setAttribute("aria-expanded", String(customDebuffsOpen));
+				const reveal = manager.querySelector(".mg-custom-debuff-reveal");
+				reveal.inert = !customDebuffsOpen;
+				reveal.classList.toggle("is-open", customDebuffsOpen);
+				return;
+			}
+			const removeId = button.dataset.removeDebuff;
+			if (removeId) {
+				const list = button.closest(".mg-custom-debuff-list");
+				if (list.inert) return;
+				list.inert = true;
+				try {
+					const custom = game.settings.get(SYSTEM, LIBRARY);
+					await game.settings.set(SYSTEM, LIBRARY, custom.filter(({ id }) => id !== removeId));
+				} catch (error) {
+					ui.notifications.error("Could not remove the custom debuff.");
+					console.error(error);
+				} finally {
+					list.inert = false;
+				}
+				return;
+			}
+		});
+	}
 	for (const panel of root?.querySelectorAll("[data-mg-debuffs]:not([data-bound])") ?? []) {
 		panel.dataset.bound = "true";
+		if (resolveActor) panelActors.set(panel, resolveActor);
 		panels.add({ panel, escape });
 
 		panel.addEventListener("dragstart", event => {
@@ -514,8 +586,15 @@ export function bindDebuffs(root, escape) {
 			event.dataTransfer.effectAllowed = "copy";
 		});
 
+		panel.addEventListener("keydown", event => {
+			const card = event.target.closest("[data-card-id][data-step]");
+			if (!card || !["Enter", " "].includes(event.key)) return;
+			event.preventDefault();
+			if (!event.repeat) card.click();
+		});
+
 		panel.addEventListener("click", async event => {
-			const button = event.target.closest("button");
+			const button = event.target.closest("button, [data-card-id][data-step]");
 			if (!button) return;
 			if (button.hasAttribute("data-debuff-reveal")) {
 				const context = panel.dataset.mgDebuffs;
@@ -532,7 +611,7 @@ export function bindDebuffs(root, escape) {
 				openDebuffEditor();
 				return;
 			}
-			const actor = getActor(panel.dataset.mgDebuffs);
+			const actor = getPanelActor(panel);
 			if (!actor) return;
 			const { debuff, cleanse, step } = button.dataset;
 			try {
@@ -554,7 +633,7 @@ export function bindDebuffs(root, escape) {
 					cleansingPanels.add(panel);
 					try {
 						await changeDebuff(actor, cleanse, "cleanse");
-						if (getActor(panel.dataset.mgDebuffs)?.uuid !== actor.uuid ||
+						if (getPanelActor(panel)?.uuid !== actor.uuid ||
 							activeDebuffs(actor).some(({ id }) => id === cleanse)) return;
 						await rotateCards(panel, escape, next ? 1 : -1, actor, replacement.id, true);
 					} finally {
@@ -566,10 +645,15 @@ export function bindDebuffs(root, escape) {
 				if (step) {
 					const active = activeDebuffs(actor);
 					if (active.length < 2) return;
-					const index = (focusedIndex(actor, active) + Number(step) + active.length) % active.length;
+					const direction = Number(step);
+					const index = (focusedIndex(actor, active) + direction + active.length) % active.length;
+					const next = button.dataset.cardId
+						? active.find(({ id }) => id === button.dataset.cardId)
+						: active[index];
+					if (!next) return;
 					rotatingPanels.add(panel);
 					try {
-						await rotateCards(panel, escape, Number(step), actor, active[index].id);
+						await rotateCards(panel, escape, direction, actor, next.id);
 					} finally {
 						rotatingPanels.delete(panel);
 					}
@@ -590,7 +674,15 @@ Hooks.once("init", () => {
 		config: false,
 		type: Array,
 		default: [],
-		onChange: () => refreshPanels()
+		onChange: () => {
+			refreshPanels();
+			for (const { panel, escape } of panels) {
+				const list = panel.nextElementSibling?.matches(".mg-custom-debuffs")
+					? panel.nextElementSibling.querySelector(".mg-custom-debuff-list") : null;
+				if (list) list.innerHTML = renderCustomDebuffList(escape);
+			}
+			Hooks.callAll("mgDebuffDefinitionsChanged");
+		}
 	});
 });
 

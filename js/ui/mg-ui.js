@@ -3647,7 +3647,7 @@ async function mgDamageEquippedCapacityItem(actor, type) {
 	return true;
 }
 
-function mgGetActorCurrentStrainCapacity(actor, type) {
+export function mgGetActorCurrentStrainCapacity(actor, type) {
 	const capKey = `${type} capacity`;
 	const raw = actor?.system?.strain?.[capKey];
 	const value = Number(raw);
@@ -3875,6 +3875,7 @@ function mgRenderCharacterSidebar(actor) {
 	const sparkUsed = Number(actor.system?.sparkUsed ?? 0) || 0;
 	const sparkRemaining = Math.max(0, sparkSlots - sparkUsed);
 	const hasSpark = mgActorHasSpark(actor);
+	const tempSpark = Number(actor.system?.tempSkillBonuses?.spark ?? 0) || 0;
 	const sparkSchools = mgGetSparkSchools(actor);
 	const sparkSchoolBlocks = sparkSchools.length
 		? `
@@ -4001,7 +4002,7 @@ function mgRenderCharacterSidebar(actor) {
 						data-mg-roll-skill="spark"
 						data-base="${Number(actor.system?.skills?.spark ?? 0) || 0}"
 						title="Click to roll. Right-click to edit base Skill."
-					>${Number(actor.system?.skills?.spark ?? 0) || 0}</button>
+					>${Number(actor.system?.skills?.spark ?? 0) || 0}${tempSpark ? `<em>${mgSigned(tempSpark)}</em>` : ""}</button>
 				</div>
 
 				${mgRenderIconTrack({

@@ -1,0 +1,251 @@
+/* Token HUD
+----------------------------------------------------------------------*/
+#token-hud .mg-token-hud-content {
+	position: absolute;
+	inset: 0;
+	display: block;
+	margin: 0;
+	border: 0;
+	background: none;
+	overflow: visible;
+	pointer-events: none;
+
+	.mg-token-strain,
+	.mg-token-actions,
+	.mg-token-debuff-tray,
+	.mg-token-debuff-preview {
+		position: absolute;
+	}
+
+	.mg-token-strain {
+		inset: auto -.125rem calc(100% + .5rem);
+		display: flex;
+		gap: 2px;
+		white-space: nowrap;
+		@include mg-shadow();
+
+		span {
+			@include oswald();
+			@include mg-border();
+			border-radius: .5rem;
+			flex: 1;
+			padding: .25rem;
+			background: $mg-blue-5;
+			color: $mg-ivory;
+			font-size: .75rem;
+			letter-spacing: -.02em;
+			pointer-events: auto;
+		}
+
+		i {
+			margin-right: 2px;
+			font-size: .65rem;
+			color: $mg-blue-1;
+		}
+	}
+
+	.mg-token-actions {
+		top: -3px;
+		left: calc(100% + 5px);
+		display: grid;
+		gap: 3px;
+	}
+
+	.mg-token-control {
+		@include mg-border();
+		@include mg-shadow();
+		display: grid;
+		place-items: center;
+		height: auto;
+		aspect-ratio: 1/1;
+		margin: 0;
+		padding: 0.375rem;
+		background: $mg-blue-5 url("../assets/images/filigree-vert-blue.png") center / cover;
+		color: $mg-blue-1;
+		font-size: 14px;
+		line-height: 1;
+		pointer-events: auto;
+		transition: background .5s ease, color .5s ease;
+		
+		&[data-mg-token-action="tray"] {
+			padding: 0;
+		}
+
+		i { 
+			margin: 0;
+			font-size: .75rem;
+			color: $mg-blue-1;
+		}
+
+		&:hover,
+		&[aria-expanded="true"],
+		&[aria-pressed="true"] {
+			color: $mg-green;
+			border-color: $mg-green;
+		}
+	}
+
+	.mg-token-debuff-grid {
+		@include mg-border();
+		position: absolute;
+		top: 0;
+		left: calc(100% + 4px);
+		grid-template-columns: repeat(4, 30px);
+		overflow: auto;
+		gap: 3px;
+		margin: 0;
+		padding: 4px;
+		background: $mg-blue-5;
+		pointer-events: auto;
+		border-radius: .5rem;
+
+		button {
+			min-height: 24px;
+			padding: 0;
+			aspect-ratio: 1/1;
+
+			i { 
+				font-size: .75rem; 
+			}
+
+			&[aria-disabled="true"] { 
+				cursor: default; 
+			}
+		}
+	}
+
+	.mg-token-debuff-tray {
+		inset: 100% 0 auto;
+		text-align: left;
+
+		> .mg-token-control {
+			width: auto;
+			aspect-ratio: 7/5;
+			padding: .25rem;
+			margin-left: 4px;
+			border-radius: 0 0 .5rem .5rem;
+			font-size: 12px;
+
+			i { 
+				transition: transform .5s ease, color .5s ease;
+			}
+
+			&[aria-expanded="true"] i { 
+				transform: rotate(180deg);
+				color: $mg-green;
+			}
+		}
+	}
+
+	.mg-token-debuff-reveal {
+		display: grid;
+		grid-template-rows: 1fr;
+		transition: grid-template-rows .35s ease;
+
+		&[inert] { grid-template-rows: 0fr; }
+	}
+
+	.mg-token-debuff-reveal-inner {
+		min-height: 0;
+		overflow: hidden;
+		border-radius: 0 0 .5rem .5rem;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.mg-token-debuff-reveal,
+		.mg-token-debuff-tray > .mg-token-control i { transition: none; }
+	}
+
+	.mg-token-debuff-strip {
+		@include mg-border();
+		display: flex;
+		gap: 3px;
+		padding: 4px;
+		overflow-x: auto;
+		scrollbar-width: thin;
+		background: $mg-blue-5;
+		pointer-events: auto;
+		border-radius: 0 0 .5rem .5rem;
+
+		.mg-token-control {
+			flex: 0 0 25px;
+			border-color: $mg-green;
+
+			i {
+				font-size: .65rem;
+				color: $mg-green;
+			}
+		}
+	}
+
+	.mg-token-debuff-preview {
+		top: 0;
+		right: calc(100% + 5px);
+		width: 108px;
+		pointer-events: auto;
+
+		.mg-debuff-card {
+			width: 100%;
+			min-height: 132px;
+			padding: 16px 7px 7px;
+			gap: 8px;
+			border-width: 2px;
+			display: flex;
+			flex-direction: column;
+			justify-content: flex-start;
+			overflow-y: auto;
+			scrollbar-width: none;
+
+			&::-webkit-scrollbar {
+				display: none;
+			}
+
+			.mg-debuff-card-heading {
+				gap: 1rem;
+
+				strong { 
+					font-size: 11px; 
+				}
+
+				i { 
+					font-size: 21px; 
+				}
+			}
+
+			p {
+				font-size: 9px;
+				line-height: 14px;
+			}
+		}
+
+		.mg-token-control {
+			position: absolute;
+			filter: none;
+			z-index: 2;
+			top: 2px;
+			right: 2px;
+			width: auto;
+			aspect-ratio: 19/15;
+			background: $mg-blue-4;
+			color: $mg-blue-2;
+			border-right: 0;
+			border-top: 0;
+			padding: .25rem;
+			border-radius: 0 0 0 .5rem;
+
+			i {
+				font-size: .6rem;
+				color: $mg-blue-2;
+			}
+
+			&:hover,
+			&:focus {
+				background: $mg-blue-5;
+				
+				i {
+					color: $mg-green;
+				}
+			}
+		}
+	}
+}

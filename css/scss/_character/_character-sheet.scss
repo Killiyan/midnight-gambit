@@ -748,8 +748,8 @@ ol li {
         color:$mg-ivory;
 
         // Character sheet button tweak. Remove later if I don't like
-        button:not(.tox-tbtn):not(.inventory-bucket-toggle):not(.crew-inventory-bucket-toggle):not(.mg-card-toggle):not(.post-gambit):not(.status-buttons button):not(.delete-move):not(.mg-hand-order-eye):not(.mg-primary-toggle):not(.mg-seeall-toggle):not(.mg-card-toggle):not(.item-filter-toggle):not(.edge-button):not(.mg-init-actions button):not(:where(.is-slim .strain-container .cap-tick)):not(.mg-companion-menu-toggle ),
-        form button,
+        button:not(.tox-tbtn):not(.inventory-bucket-toggle):not(.crew-inventory-bucket-toggle):not(.mg-card-toggle):not(.post-gambit):not(.status-buttons button):not(.delete-move):not(.mg-hand-order-eye):not(.mg-primary-toggle):not(.mg-seeall-toggle):not(.mg-card-toggle):not(.item-filter-toggle):not(.edge-button):not(.mg-init-actions button):not(:where(.is-slim .strain-container .cap-tick)):not(.mg-companion-menu-toggle):not(:where(.mg-debuffs button)),
+        form button:not(:where(.mg-debuffs button)),
         .dialog-button {
           background: $mg-blue-4;
           color: $mg-ivory;
@@ -1513,28 +1513,6 @@ ol li {
           color: $mg-blue-1;
         }
 
-        .skill-temp-bonus {
-          position: absolute;
-          top: -6px;
-          right: -6px;
-          padding: 0.35rem;
-          aspect-ratio: 1/1;
-          border-radius: .4rem;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-
-          background: $mg-blue-main;
-          border: 2px solid $mg-blue-3;
-          color: $mg-blue-1;
-          @include oswald();
-          font-size: .6rem;
-          line-height: 1;
-          box-shadow: 0 3px 8px rgba(0, 0, 0, .3);
-          z-index: 2;
-          pointer-events: none;
-        }
-
         .attribute-skills {
           gap: 1.25rem;
           display: flex;
@@ -1553,6 +1531,28 @@ ol li {
         }
       }
     }
+
+		.attribute-container .attribute-column .skill-temp-bonus,
+		.spark-skill-row .skill-temp-bonus {
+			position: absolute;
+			top: -6px;
+			right: -6px;
+			padding: .35rem;
+			aspect-ratio: 1 / 1;
+			border-radius: .4rem;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			background: $mg-blue-main;
+			border: 2px solid $mg-blue-3;
+			color: $mg-blue-1;
+			@include oswald();
+			font-size: .6rem;
+			line-height: 1;
+			box-shadow: 0 3px 8px rgba(0, 0, 0, .3);
+			z-index: 2;
+			pointer-events: none;
+		}
 
     .button-wrapper {
       display: flex;
@@ -1747,6 +1747,7 @@ ol li {
         align-items: center;
 
         .skill-value {
+          position: relative;
           display: flex;
           justify-content: center;
           padding: 1.125rem;
