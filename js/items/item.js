@@ -1,4 +1,5 @@
 import { mgGetCompendiumCategory } from "../library/library-sources.js";
+import { getFittingImage } from "./gear-upgrade-options.js";
 import {
   getGambitCostForTier,
   normalizeGambitTier,
@@ -9,6 +10,15 @@ import {
 } from "../../config.js";
 
 export class MidnightGambitItem extends Item {
+  async _preCreate(data, options, user) {
+    const allowed = await super._preCreate(data, options, user);
+    if (allowed === false) return false;
+    if (this.type === "upgrade" && this.system?.upgradeType !== "enhancement") {
+      this.updateSource({ img: getFittingImage(this.system?.tier, this.system?.gemColor) });
+    }
+    return allowed;
+  }
+
   // Compendium creation uses only the item types allowed by its content type.
   static async createDialog(data = {}, { parent = null, pack = null, ...options } = {}) {
     const collection = pack ? game.packs.get(pack) : null;

@@ -1,3 +1,7 @@
+import { mgGetGearUpgrades } from "./items/gear-upgrades.js";
+
+Handlebars.registerHelper("mgGetGearUpgrades", mgGetGearUpgrades);
+
 //Adding Handlebars range for Strain later
 Handlebars.registerHelper("range", function (start, end, options) {
   let result = "";
@@ -43,7 +47,7 @@ Handlebars.registerHelper("sparkShouldFill", function(index, total, used) {
 
 //Filter Items Handlebar
 Handlebars.registerHelper("filterItems", function(items, type) {
-  return items.filter(item => item.type === type);
+  return items.filter(item => item.type === type || (type === "misc" && item.type === "upgrade"));
 });
 
 Handlebars.registerHelper("countInventoryBucket", function(items, bucket) {
@@ -54,7 +58,9 @@ Handlebars.registerHelper("countInventoryBucket", function(items, bucket) {
   }
 
   const type = bucket === "weapons" ? "weapon" : bucket;
-  return list.filter(item => item?.type === type && !item?.system?.favorite).length;
+  return list.filter(item =>
+    (item?.type === type || (type === "misc" && item?.type === "upgrade")) && !item?.system?.favorite
+  ).length;
 });
 
 Handlebars.registerHelper("eq", function(a, b) {

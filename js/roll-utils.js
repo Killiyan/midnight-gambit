@@ -76,6 +76,7 @@ export async function evaluateRoll({
   label = "Roll",
   actor = null,
   edge = false,
+  loseEdge = false,
   auraLabel = "",
   auraAttrMod = 0,
   auraSourceActorId = "",
@@ -110,8 +111,9 @@ export async function evaluateRoll({
   };
 
   const rollA = await doRoll();
-  const rollB = edge ? await doRoll() : null;
-  const keptRoll = (rollB && rollB.total > rollA.total) ? rollB : rollA;
+  const rollB = edge || loseEdge ? await doRoll() : null;
+  const keepSecond = rollB && (loseEdge ? rollB.total < rollA.total : rollB.total > rollA.total);
+  const keptRoll = keepSecond ? rollB : rollA;
   const total = Number(keptRoll.total ?? 0);
 
   const allDice = (keptRoll.terms?.[0]?.results ?? []).map((r, index) => ({
@@ -227,6 +229,7 @@ export async function evaluateRoll({
             data-formula="${esc(formula)}"
             data-skill-mod="${skillMod}"
             data-edge="${edge ? "true" : "false"}"
+            data-lose-edge="${loseEdge ? "true" : "false"}"
             data-modifier-parts='${esc(JSON.stringify(modifierParts ?? []))}'
             data-modifier-breakdown='${esc(JSON.stringify(modifierBreakdown ?? []))}'
             data-strain-effects='${esc(JSON.stringify(activeStrainEffects ?? null))}'
@@ -239,11 +242,11 @@ export async function evaluateRoll({
     `
     : "";
 
-  const edgeHeader = edge
+  const edgeHeader = rollB
     ? `
       <div class="edge-label">
-        <div class="edge-icon"><i class="fa-solid fa-scythe"></i></div>
-        <span><strong>EDGE</strong> (rolled twice, kept higher)</span>
+        <div class="edge-icon"><i class="fa-solid ${loseEdge ? "fa-arrow-down" : "fa-scythe"}"></i></div>
+        <span><strong>${loseEdge ? "LOSE EDGE" : "EDGE"}</strong> (rolled twice, kept ${loseEdge ? "lower" : "higher"})</span>
       </div>
     `
     : "";
@@ -318,7 +321,7 @@ export async function evaluateRoll({
     ...droppedDiceDisplay
   ];  
 
-  const discardedEdgeRoll = edge && rollB
+  const discardedEdgeRoll = rollB
     ? (keptRoll === rollA ? rollB : rollA)
     : null;
 
@@ -418,7 +421,7 @@ export async function evaluateRoll({
     `
     : "";  
 
-  const edgeClass = edge ? "has-edge" : "";
+  const edgeClass = rollB ? "has-edge" : "";
   const chatContent = `
     <div class="mg-chat-card chat-roll mg-roll-card"
         data-total="${total}"
@@ -444,7 +447,7 @@ export async function evaluateRoll({
         ${edgeHeader}
         ${strainHeader}
 
-        <div class="mg-roll-math-wrap ${edge ? "has-edge" : ""}">
+        <div class="mg-roll-math-wrap ${edgeClass}">
           <div class="mg-roll-math ${hasDroppedDice ? "is-interactive" : ""}" ${hasDroppedDice ? 'role="button" tabindex="0" aria-expanded="false"' : ""}>
             <div class="mg-roll-math-column">
               ${diceHtml}
@@ -493,7 +496,7 @@ export async function evaluateRoll({
     user: game.user.id,
     speaker: ChatMessage.getSpeaker({ actor }),
     content: chatContent,
-    rolls: edge && rollB ? [rollA, rollB] : [keptRoll],
+    rolls: rollB ? [rollA, rollB] : [keptRoll],
     type: CONST.CHAT_MESSAGE_TYPES.ROLL,
     rollMode: game.settings.get("core", "rollMode")
   };

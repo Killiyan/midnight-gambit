@@ -427,7 +427,12 @@ async function renderCheck() {
         <b class="mg-group-result"><i class="fa-solid fa-dice" aria-hidden="true"></i></b>
       </button>`;
     }).join("");
-    if (participant.status === "Rolling") content += '<div class="mg-group-actions"><button type="button" data-edge><i class="fa-solid fa-scythe" aria-hidden="true"></i> Edge</button><button type="button" data-skip><i class="fa-solid fa-forward" aria-hidden="true"></i> Skip</button></div>';
+    if (participant.status === "Rolling") content += `
+      <div class="mg-group-actions">
+        <button type="button" data-edge-choice="edge" aria-pressed="false"><i class="fa-solid fa-scythe" aria-hidden="true"></i> Edge</button>
+        <button type="button" data-edge-choice="loseEdge" aria-pressed="false"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Lose Edge</button>
+        <button type="button" data-skip><i class="fa-solid fa-forward" aria-hidden="true"></i> Skip</button>
+      </div>`;
     else content += `<div class="mg-last-roll-body mg-group-roll-body" data-roll-content></div>
       <button type="button" data-keep>
         <svg class="mg-group-keep-wisp" aria-hidden="true" focusable="false">
@@ -457,7 +462,7 @@ async function renderCheck() {
     }));
     root.querySelector("[data-skip]")?.addEventListener("click", () => send("skip"));
     root.querySelector("[data-keep]")?.addEventListener("click", () => { if (!busy) send("keep"); });
-    let edge = false;
+    let edgeChoice = "";
     const roll = async key => {
       if (busy || participant.status !== "Rolling") return;
       const option = checkOptions(check).find(option => option.key === key);
@@ -466,10 +471,10 @@ async function renderCheck() {
       root.querySelectorAll("button").forEach(b => b.disabled = true);
       try {
         const groupCheck = { checkId: check.id, actorId: actor.id, revision: participant.revision, key: option.key };
-        if (option.attribute) await mgRollAttribute(actor, option.key, { edge, groupCheck });
+        const rollOptions = { edge: edgeChoice === "edge", loseEdge: edgeChoice === "loseEdge", groupCheck };
+        if (option.attribute) await mgRollAttribute(actor, option.key, rollOptions);
         else await mgRollSkill(actor, skillKey(option.key), {
-          edge,
-          groupCheck,
+          ...rollOptions,
           attribute: option.key.startsWith("react-") ? "react" : undefined
         });
       } catch (error) {
@@ -478,12 +483,14 @@ async function renderCheck() {
       } finally { busy = false; renderCheck(); }
     };
     root.querySelectorAll("[data-roll]").forEach(button => button.addEventListener("click", () => roll(button.dataset.roll)));
-    const edgeButton = root.querySelector("[data-edge]");
-    edgeButton?.setAttribute("aria-pressed", "false");
-    edgeButton?.addEventListener("click", () => {
-      edge = !edge;
-      edgeButton.setAttribute("aria-pressed", String(edge));
-    });
+    const edgeButtons = root.querySelectorAll("[data-edge-choice]");
+    edgeButtons.forEach(button => button.addEventListener("click", () => {
+      const choice = button.dataset.edgeChoice;
+      edgeChoice = edgeChoice === choice ? "" : choice;
+      edgeButtons.forEach(control => {
+        control.setAttribute("aria-pressed", String(control.dataset.edgeChoice === edgeChoice));
+      });
+    }));
     if (participant?.messageId) {
       const message = game.messages.get(participant.messageId);
       const rendered = await message?.getHTML();

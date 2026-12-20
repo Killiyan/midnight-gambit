@@ -1,0 +1,65 @@
+<form class="item-sheet" autocomplete="off">
+  <header class="sheet-header">
+    <div class="mg-item-type-badge sheet-body">
+      <h2><i class="fa-solid fa-gem"></i> Upgrade</h2>
+    </div>
+    <img class="profile-img" src="{{fittingImage}}" alt="" data-fitting-preview
+         data-upgrade-kind="fitting" {{#unless isFitting}}hidden{{/unless}} />
+    <img class="profile-img" src="{{enhancementImage}}" alt="" title="{{item.name}}" data-edit="img"
+         data-upgrade-kind="enhancement" {{#if isFitting}}hidden{{/if}} />
+    <h1><input name="name" type="text" value="{{item.name}}" aria-label="Item name" /></h1>
+  </header>
+
+  <section class="sheet-body">
+    <div class="wrapper mg-content">
+      <label class="form-group">
+        <span>Upgrade Type</span>
+        <select name="system.upgradeType">
+          <option value="fitting" {{#if isFitting}}selected{{/if}}>Fitting</option>
+          <option value="enhancement" {{#unless isFitting}}selected{{/unless}}>Enhancement</option>
+        </select>
+      </label>
+      <div data-upgrade-kind="fitting" {{#unless isFitting}}hidden{{/unless}}>
+        <label class="form-group">
+          <span>Tier</span>
+          <select name="system.tier" data-fitting-option>
+            {{#each fittingTiers}}
+              <option value="{{this}}" {{#if (eq this ../fittingTier)}}selected{{/if}}>T{{this}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="form-group">
+          <span>Gem Color</span>
+          <select name="system.gemColor" data-fitting-option>
+            {{#each fittingColors}}
+              <option value="{{@key}}" {{#if (eq @key ../fittingColor)}}selected{{/if}}>{{this}}</option>
+            {{/each}}
+          </select>
+        </label>
+        <label class="form-group">
+          <span>Fractured</span>
+          <input type="checkbox" name="system.fractured" {{#if system.fractured}}checked{{/if}} />
+        </label>
+      </div>
+      <div data-upgrade-kind="enhancement" {{#if isFitting}}hidden{{/if}}>
+        <label class="form-group">
+          <span>Slot</span>
+          <select name="system.slot">
+            {{#each enhancementSlots}}
+              <option value="{{@key}}" {{#if (eq @key ../enhancementSlot)}}selected{{/if}}>{{this}}</option>
+            {{/each}}
+          </select>
+        </label>
+      </div>
+      <label class="form-group">
+        <span>Shop Cost (Lux)</span>
+        <input type="number" name="system.luxCost" value="{{system.luxCost}}" min="0" step="1" />
+      </label>
+    </div>
+
+    <div class="item-description wrapper mg-content">
+      <label>Effect</label>
+      {{editor system.description target="system.description" engine="tinymce" owner=owner editable=editable button=false}}
+    </div>
+  </section>
+</form>

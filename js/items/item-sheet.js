@@ -11,6 +11,15 @@ import {
 	normalizeMoveSubtypes,
 	normalizeMoveType
 } from "../../config.js";
+import {
+	MG_ENHANCEMENT_SLOTS,
+	MG_FITTING_COLORS,
+	MG_FITTING_TIERS,
+	getFittingImage,
+	normalizeEnhancementSlot,
+	normalizeFittingColor,
+	normalizeFittingTier
+} from "./gear-upgrade-options.js";
 
 const MG_ITEM_CARD_IMAGE = "systems/midnight-gambit/assets/images/items.jpg";
 const MG_ITEM_GUISE_IMAGE = "systems/midnight-gambit/assets/images/guise.jpg";
@@ -24,7 +33,7 @@ export function mgSanitizeInventoryItemData(itemData, typeOverride = null) {
 		: foundry.utils.deepClone(itemData ?? {});
 	const type = typeOverride ?? data.type;
 
-	if (!["asset", "weapon", "armor", "misc"].includes(type)) return data;
+	if (!["asset", "weapon", "armor", "misc", "upgrade"].includes(type)) return data;
 
 	data.system ??= {};
 	if (type === "asset") data.system.qty = 1;
@@ -324,6 +333,23 @@ export class MidnightGambitItemSheet extends ItemSheet {
 	}
 
 	async _updateObject(event, formData) {
+		if (this.item.type === "upgrade") {
+			const system = this.item.system;
+			const kind = (formData["system.upgradeType"] ?? system.upgradeType) === "enhancement"
+				? "enhancement" : "fitting";
+			const tier = normalizeFittingTier(formData["system.tier"] ?? system.tier);
+			const color = normalizeFittingColor(formData["system.gemColor"] ?? system.gemColor);
+			const enhancementImage = formData.img ?? (system.enhancementImage || MG_ITEM_CARD_IMAGE);
+
+			formData["system.upgradeType"] = kind;
+			formData["system.fractured"] = kind === "fitting" && Boolean(formData["system.fractured"]);
+			formData["system.tier"] = tier;
+			formData["system.gemColor"] = color;
+			formData["system.slot"] = normalizeEnhancementSlot(formData["system.slot"] ?? system.slot);
+			formData["system.enhancementImage"] = enhancementImage;
+			formData.img = kind === "fitting" ? getFittingImage(tier, color) : enhancementImage;
+		}
+
 		if (["move", "gambit"].includes(this.item?.type) && !this.item?.parent) {
 			formData["system.libraryEnabled"] = Boolean(formData["system.libraryEnabled"]);
 		}
@@ -477,6 +503,7 @@ export class MidnightGambitItemSheet extends ItemSheet {
 		const base = "systems/midnight-gambit/templates/items";
 		switch (this.item?.type) {
 			case "asset": return `${base}/asset-sheet.html`;
+			case "upgrade": return `${base}/gear-upgrade-sheet.html`;
 			default:      return `${base}/item-sheet.html`;
 		}
 	}
@@ -487,10 +514,25 @@ export class MidnightGambitItemSheet extends ItemSheet {
 		context.item = this.item;
 		context.system = this.item.system ?? {};
 		context.itemType = this.item.type;
+		context.owner = this.item.isOwner;
+		context.editable = this.isEditable;
 		context.isSignatureMove = this.item.type === "signaturePerk" || (this.item.type === "move" && this.item.system?.isSignature === true);
 		context.isActorOwnedItem = this.item.parent?.documentName === "Actor" || this.item.actor?.documentName === "Actor";
 		context.libraryEligible = ["move", "gambit"].includes(this.item.type) && !context.isActorOwnedItem && !context.isSignatureMove;
 		context.itemDisplayImg = mgGetItemSheetImage(this.item);
+		if (this.item.type === "upgrade") {
+			context.isFitting = context.system.upgradeType !== "enhancement";
+			context.fittingTiers = MG_FITTING_TIERS;
+			context.fittingColors = MG_FITTING_COLORS;
+			context.fittingTier = normalizeFittingTier(context.system.tier);
+			context.fittingColor = normalizeFittingColor(context.system.gemColor);
+			context.fittingImage = getFittingImage(context.fittingTier, context.fittingColor);
+			context.enhancementSlots = MG_ENHANCEMENT_SLOTS;
+			context.enhancementSlot = normalizeEnhancementSlot(context.system.slot);
+			context.enhancementImage = context.system.enhancementImage
+				|| (context.isFitting ? MG_ITEM_CARD_IMAGE : context.itemDisplayImg);
+			return context;
+		}
 		context.gambitTiers = GAMBIT_TIERS;
 		context.moveTypes = MOVE_TYPES;
 		context.moveSubtypes = MOVE_SUBTYPES;
@@ -518,9 +560,6 @@ export class MidnightGambitItemSheet extends ItemSheet {
 			context.moveSubtypeSelected = Object.fromEntries(context.system.moveSubtypes.map(id => [id, true]));
 		}
 		
-		context.owner = this.item.isOwner;
-		context.editable = this.isEditable;
-
 			// Initialize remainingCapacity for armor once
 			if (context.itemType === "armor") {
 			context.system.remainingCapacity ??= {
@@ -634,6 +673,19 @@ export class MidnightGambitItemSheet extends ItemSheet {
 
 	activateListeners(html) {
 		super.activateListeners(html);
+
+		html.find('[name="system.upgradeType"]').on("change", event => {
+			const kind = event.currentTarget.value;
+			html.find("[data-upgrade-kind]").each((_, element) => {
+				element.hidden = element.dataset.upgradeKind !== kind;
+			});
+		});
+
+		html.find("[data-fitting-option]").on("change", () => {
+			const tier = html.find('[name="system.tier"]').val();
+			const color = html.find('[name="system.gemColor"]').val();
+			html.find("[data-fitting-preview]").attr("src", getFittingImage(tier, color));
+		});
 
 		html.find(".mg-gambit-tier-select").on("change", async (event) => {
 			event.preventDefault();

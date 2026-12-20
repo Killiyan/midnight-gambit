@@ -1,3 +1,52 @@
+{{#*inline "mgEquipInventoryCard"}}
+  {{#unless @root.isNpcInventory}}
+    {{#if (eq item.type "upgrade")}}
+      {{#if @root.editable}}
+        <button type="button" class="item-filter-toggle" data-equip-upgrade title="Choose an equipped item">
+          <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
+          <span>Equip</span>
+        </button>
+      {{/if}}
+    {{else}}
+      <button type="button" class="item-equipped item-filter-toggle {{#if item.system.equipped}}selected{{/if}}"
+        aria-pressed="{{#if item.system.equipped}}true{{else}}false{{/if}}"
+        title="{{#if item.system.equipped}}Unequip Item{{else}}Equip Item{{/if}}">
+        <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
+        <span>Equip</span>
+      </button>
+    {{/if}}
+  {{/unless}}
+{{/inline}}
+{{#*inline "mgGearUpgradeList"}}
+  {{#with (mgGetGearUpgrades item) as |upgrades|}}
+    <div class="mg-seeall-wrap mg-gear-upgrades" data-seeall-cap="152">
+      <div class="desc">
+        <label>Upgrades</label>
+        <div class="mg-seeall-content">
+          {{#each upgrades}}
+            <div class="mg-gear-upgrade-row{{#unless (eq system.upgradeType "enhancement")}}{{#if system.fractured}} fractured{{/if}}{{/unless}}"
+              data-tooltip="{{stripHTML system.description}}"
+              {{#if (and @root.editable (ne @root.isNpcInventory true))}}
+                {{#unless (eq system.upgradeType "enhancement")}}data-fracture-gear-upgrade="{{slot}}"{{/unless}}
+              {{/if}}>
+              <img src="{{img}}" alt="" />
+              <span class="mg-gear-upgrade-name">{{name}}</span>
+              <span class="mg-gear-upgrade-slot">{{slot}}</span>
+              {{#if (and @root.editable (ne @root.isNpcInventory true))}}
+                <button type="button" data-remove-gear-upgrade="{{slot}}" aria-label="Remove {{name}}">
+                  <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+              {{/if}}
+            </div>
+          {{/each}}
+        </div>
+      </div>
+      <button type="button" class="mg-seeall-toggle" aria-label="Enhancements and fittings" aria-expanded="false">
+        <i class="fa-solid fa-angle-down" aria-hidden="true"></i>
+      </button>
+    </div>
+  {{/with}}
+{{/inline}}
 <div class="tab tab-inventory" data-group="main" data-tab="inventory">
         <div class="inventory-tab">
 
@@ -66,7 +115,7 @@
               </div>
               {{#each @root.actor.items as |item|}}
                 {{#if item.system.favorite}}
-                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375">
+                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375" {{#if (eq item.type "upgrade")}}data-upgrade-drag{{/if}}>
                     <span class="name-wrapper">
                       <h3 class="item-name post-item" data-item-id="{{item._id}}">
                         <span class="clickable-item">{{item.name}}</span>
@@ -75,6 +124,8 @@
                             <i class="fa-solid fa-sword"></i>
                           {{else if (eq item.type "armor")}}
                             <i class="fa-solid fa-shield"></i>
+                          {{else if (eq item.type "upgrade")}}
+                            <i class="fa-solid fa-gem"></i>
                           {{else}}
                             <i class="fa-solid fa-rectangles-mixed"></i>
                           {{/if}}
@@ -178,6 +229,7 @@
                         </div>
                       {{/if}}
 
+                      {{> mgGearUpgradeList item=item}}
                       {{#if (stripHTML item.system.description)}}
                         <div class="mg-seeall-wrap" data-item-id="{{item._id}}" data-seeall-cap="140">
                           <div class="desc">
@@ -204,16 +256,7 @@
 
                       <div class="item-config-controls">
                         <div class="info-wrapper item-toggle-controls">
-{{#unless @root.isNpcInventory}}
-                          <button
-                            type="button"
-                            class="item-equipped item-filter-toggle {{#if item.system.equipped}}selected{{/if}}"
-                            aria-pressed="{{#if item.system.equipped}}true{{else}}false{{/if}}"
-                            title="{{#if item.system.equipped}}Unequip Item{{else}}Equip Item{{/if}}">
-                            <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
-                            <span>Equip</span>
-                          </button>
-{{/unless}}
+                          {{> mgEquipInventoryCard item=item}}
                           <button
                             type="button"
                             class="item-favorite item-filter-toggle {{#if item.system.favorite}}selected{{/if}}"
@@ -272,7 +315,7 @@
               <!--Weapons-->
               {{#each (filterItems @root.actor.items "weapon") as |item|}}
                 {{#unless item.system.favorite}}
-                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375">
+                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375" {{#if (eq item.type "upgrade")}}data-upgrade-drag{{/if}}>
                     <span class="name-wrapper">
                       <h3 class="item-name post-item" data-item-id="{{item._id}}">
                         <span class="clickable-item">{{item.name}}</span>
@@ -335,6 +378,7 @@
                         </div>
                       {{/if}}
 
+                      {{> mgGearUpgradeList item=item}}
                       {{#if (stripHTML item.system.description)}}
                         <div class="mg-seeall-wrap" data-item-id="{{item._id}}" data-seeall-cap="140">
                           <div class="desc">
@@ -361,16 +405,7 @@
 
                       <div class="item-config-controls">
                         <div class="info-wrapper item-toggle-controls">
-{{#unless @root.isNpcInventory}}
-                          <button
-                            type="button"
-                            class="item-equipped item-filter-toggle {{#if item.system.equipped}}selected{{/if}}"
-                            aria-pressed="{{#if item.system.equipped}}true{{else}}false{{/if}}"
-                            title="{{#if item.system.equipped}}Unequip Item{{else}}Equip Item{{/if}}">
-                            <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
-                            <span>Equip</span>
-                          </button>
-{{/unless}}
+                          {{> mgEquipInventoryCard item=item}}
                           <button
                             type="button"
                             class="item-favorite item-filter-toggle {{#if item.system.favorite}}selected{{/if}}"
@@ -382,7 +417,7 @@
                         </div>
 
                         <div class="status-buttons">
-                          {{#if @root.canSendInventoryItems}}
+                          {{#if (and @root.canSendInventoryItems (ne item.type "upgrade"))}}
                             <button type="button" class="item-send" data-item-id="{{item._id}}" title="Send Item">
                               <i class="fa-solid fa-paper-plane"></i>
                             </button>
@@ -419,7 +454,7 @@
               <!--Armor-->
               {{#each (filterItems @root.actor.items "armor") as |item|}}
                 {{#unless item.system.favorite}}
-                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375">
+                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375" {{#if (eq item.type "upgrade")}}data-upgrade-drag{{/if}}>
                     <span class="name-wrapper">
                       <h3 class="item-name post-item" data-item-id="{{item._id}}">
                         <span class="clickable-item">{{item.name}}</span>
@@ -487,6 +522,7 @@
                         </div>
                       {{/if}}
 
+                      {{> mgGearUpgradeList item=item}}
                       {{#if (stripHTML item.system.description)}}
                         <div class="mg-seeall-wrap" data-item-id="{{item._id}}" data-seeall-cap="140">
                           <div class="desc">
@@ -513,16 +549,7 @@
 
                       <div class="item-config-controls">
                         <div class="info-wrapper item-toggle-controls">
-{{#unless @root.isNpcInventory}}
-                          <button
-                            type="button"
-                            class="item-equipped item-filter-toggle {{#if item.system.equipped}}selected{{/if}}"
-                            aria-pressed="{{#if item.system.equipped}}true{{else}}false{{/if}}"
-                            title="{{#if item.system.equipped}}Unequip Item{{else}}Equip Item{{/if}}">
-                            <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
-                            <span>Equip</span>
-                          </button>
-{{/unless}}
+                          {{> mgEquipInventoryCard item=item}}
                           <button
                             type="button"
                             class="item-favorite item-filter-toggle {{#if item.system.favorite}}selected{{/if}}"
@@ -545,7 +572,7 @@
                               </button>
                             {{/if}}
                           {{/if}}
-                          {{#if @root.canSendInventoryItems}}
+                          {{#if (and @root.canSendInventoryItems (ne item.type "upgrade"))}}
                             <button type="button" class="item-send" data-item-id="{{item._id}}" title="Send Item">
                               <i class="fa-solid fa-paper-plane"></i>
                             </button>
@@ -580,11 +607,11 @@
               {{!-- Misc --}}
               {{#each (filterItems @root.actor.items "misc") as |item|}}
                 {{#unless item.system.favorite}}
-                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375">
+                  <div class="inventory-card mg-card-wrap" data-item-id="{{item._id}}" data-seeall-cap="375" {{#if (eq item.type "upgrade")}}data-upgrade-drag{{/if}}>
                     <span class="name-wrapper">
                       <h3 class="item-name post-item" data-item-id="{{item._id}}">
                         <span class="clickable-item">{{item.name}}</span>
-                        <span class="item-type"><i class="fa-solid fa-rectangles-mixed"></i></span>
+                        <span class="item-type"><i class="fa-solid {{#if (eq item.type "upgrade")}}fa-gem{{else}}fa-rectangles-mixed{{/if}}"></i></span>
                       </h3>
                     </span>
 
@@ -689,6 +716,7 @@
                         </div>
                       {{/if}}
 
+                      {{> mgGearUpgradeList item=item}}
                       {{#if (stripHTML item.system.description)}}
                         <div class="mg-seeall-wrap" data-item-id="{{item._id}}" data-seeall-cap="140">
                           <div class="desc">
@@ -715,16 +743,7 @@
 
                       <div class="item-config-controls">
                         <div class="info-wrapper item-toggle-controls">
-{{#unless @root.isNpcInventory}}
-                          <button
-                            type="button"
-                            class="item-equipped item-filter-toggle {{#if item.system.equipped}}selected{{/if}}"
-                            aria-pressed="{{#if item.system.equipped}}true{{else}}false{{/if}}"
-                            title="{{#if item.system.equipped}}Unequip Item{{else}}Equip Item{{/if}}">
-                            <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
-                            <span>Equip</span>
-                          </button>
-{{/unless}}
+                          {{> mgEquipInventoryCard item=item}}
                           <button
                             type="button"
                             class="item-favorite item-filter-toggle {{#if item.system.favorite}}selected{{/if}}"
@@ -747,7 +766,7 @@
                               </button>
                             {{/if}}
                           {{/if}}
-                          {{#if @root.canSendInventoryItems}}
+                          {{#if (and @root.canSendInventoryItems (ne item.type "upgrade"))}}
                             <button type="button" class="item-send" data-item-id="{{item._id}}" title="Send Item">
                               <i class="fa-solid fa-paper-plane"></i>
                             </button>

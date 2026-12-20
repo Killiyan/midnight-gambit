@@ -5,6 +5,7 @@ import { mgBindInventoryUI } from "../ui/inventory-ui.js";
 import { openCompanionDialog } from "../ui/companion.js";
 import { mgFindActorCrew, mgSendInventoryItem, mgResolvePrimaryGuise } from "../items/inventory-trade.js";
 import { mgPrepareInventoryCapacity, mgRepairInventoryItem } from "../items/inventory.js";
+import { mgChooseGearForUpgrade, mgInstallGearUpgrade, mgRemoveGearUpgrade, mgRenderGearUpgradeTags, mgSetFittingFractured } from "../items/gear-upgrades.js";
 import { evaluateRoll, mgApplyStrainAttributePenalty, mgGetStrainEffectBadge, mgGetStrainRollEffects } from "../roll-utils.js";
 import { GambitDeckBuilderApplication } from "../gambits/gambit-deck-builder.js";
 import { MovesLibraryApplication } from "../library/moves-library.js";
@@ -2040,6 +2041,65 @@ _mgOpenSidebarCropper() {
     }
 
     this._mgBindSheetWideDrop(html);
+    if (this.isEditable) {
+      html.find("[data-fracture-gear-upgrade]").on("contextmenu", async event => {
+        if (event.target.closest("button")) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const row = event.currentTarget;
+        if (row.dataset.fracturePending) return;
+        const fractured = !row.classList.contains("fractured");
+        const gearId = row.closest(".inventory-card").dataset.itemId;
+        row.dataset.fracturePending = "true";
+        try {
+          if (await mgSetFittingFractured(this.actor, gearId, row.dataset.fractureGearUpgrade, fractured)) {
+            row.classList.toggle("fractured", fractured);
+          }
+        } catch (error) {
+          console.error("MG | Could not update the fitting:", error);
+          ui.notifications.error("Could not update the fitting.");
+        } finally {
+          delete row.dataset.fracturePending;
+        }
+      });
+      html.find("[data-equip-upgrade]").on("click", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const button = event.currentTarget;
+        const item = this.actor.items.get(button.closest(".inventory-card").dataset.itemId);
+        button.disabled = true;
+        try {
+          if (await mgChooseGearForUpgrade(this.actor, item)) this.render(false);
+        } catch (error) {
+          console.error("MG | Could not equip the upgrade:", error);
+          ui.notifications.error("Could not equip the upgrade.");
+        } finally {
+          button.disabled = false;
+        }
+      });
+      html.find("[data-upgrade-drag]").attr("draggable", "true").on("dragstart", event => {
+        const item = this.actor.items.get(event.currentTarget.dataset.itemId);
+        if (!item) return;
+        const transfer = event.originalEvent.dataTransfer;
+        transfer.effectAllowed = "copyMove";
+        transfer.setData("text/plain", JSON.stringify(item.toDragData()));
+      });
+      html.find("[data-remove-gear-upgrade]").on("click", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const button = event.currentTarget;
+        const gearId = button.closest(".inventory-card").dataset.itemId;
+        button.disabled = true;
+        try {
+          if (await mgRemoveGearUpgrade(this.actor, gearId, button.dataset.removeGearUpgrade)) this.render(false);
+        } catch (error) {
+          console.error("MG | Could not remove the upgrade:", error);
+          ui.notifications.error("Could not remove the upgrade.");
+        } finally {
+          button.disabled = false;
+        }
+      });
+    }
 
     html.find(".mg-create-gambit-deck").off("click.mgDecks").on("click.mgDecks", async (ev) => {
       ev.preventDefault();
@@ -4143,12 +4203,14 @@ _mgOpenSidebarCropper() {
         favorites: items.filter(item => item?.system?.favorite).length,
         weapons: items.filter(item => item?.type === "weapon" && !item?.system?.favorite).length,
         armor: items.filter(item => item?.type === "armor" && !item?.system?.favorite).length,
-        misc: items.filter(item => item?.type === "misc" && !item?.system?.favorite).length
+        misc: items.filter(item => ["misc", "upgrade"].includes(item?.type) && !item?.system?.favorite).length
       };
     };
 
     const setInventoryBucketHeaderCollapsed = (title, collapsed) => {
       title?.classList?.toggle("is-collapsed", collapsed);
+      title?.classList?.toggle("active", !collapsed);
+      title?.querySelector(".inventory-bucket-toggle")?.setAttribute("aria-expanded", String(!collapsed));
       const icon = title?.querySelector?.(".inventory-bucket-toggle i");
       if (icon) icon.classList.toggle("rotated", !collapsed);
     };
@@ -4203,75 +4265,26 @@ _mgOpenSidebarCropper() {
       // Save data without rerender
       await item.update({ "system.favorite": isFav }, { render: false });
 
-      // ---- DOM MOVE (no rerender) ----
       const root = html.find(".tab-inventory")[0];
-      if (!root) return;
+      const typeBuckets = { weapon: "weapons", armor: "armor", misc: "misc", upgrade: "misc" };
+      const destKey = isFav ? "favorites" : typeBuckets[item.type];
+      const destTitle = root?.querySelector(`.inventory-bucket-title[data-bucket="${destKey}"]`);
+      const destBody = destTitle?.nextElementSibling;
+      const destGrid = destBody?.querySelector(":scope > .inventory-grid");
+      if (!destGrid) return;
 
-      const normalizeKey = (s) =>
-        String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+      const wasEmpty = !destGrid.querySelector(".inventory-card, .inventory-item");
+      if (!root._mgSetInventorySearchHome?.(card, destGrid)) destGrid.appendChild(card);
 
-      // Your title keys are usually "Favorites", "Weapons", "Armor", "Misc"
-      const typeToBucketKey = (t) => {
-        const tt = normalizeKey(t);
-        if (tt === "weapon") return "weapons";
-        if (tt === "weapons") return "weapons";
-        if (tt === "armor") return "armor";
-        if (tt === "misc") return "misc";
-        return tt;
-      };
-
-      const getBucketTitleByKey = (key) => {
-        const titles = Array.from(root.querySelectorAll(".inventory-bucket-title"));
-        const want = normalizeKey(key);
-
-        return titles.find((el) => {
-          const explicit = normalizeKey(el.dataset?.bucketKey || el.getAttribute?.("data-bucket-key"));
-          const text = normalizeKey(el.textContent);
-          return explicit === want || text === want;
-        });
-      };
-
-      // Your bucket-toggle code wraps cards into .inventory-bucket-body.
-      // This makes sure the wrapper exists, even if something changed.
-      const ensureBucketBody = (titleEl) => {
-        if (!titleEl) return null;
-
-        let next = titleEl.nextElementSibling;
-        if (next && next.classList?.contains("inventory-bucket-body")) return next;
-
-        const body = document.createElement("div");
-        body.classList.add("inventory-bucket-body", "inventory-grid");
-        body.style.width = "100%";
-        body.style.overflow = "hidden";
-        titleEl.insertAdjacentElement("afterend", body);
-
-        // Move everything until next title into body
-        next = body.nextElementSibling;
-        while (next && !next.classList.contains("inventory-bucket-title")) {
-          const move = next;
-          next = next.nextElementSibling;
-          body.appendChild(move);
-        }
-        return body;
-      };
-
-      const destKey = isFav ? "favorites" : typeToBucketKey(item.type);
-      const destTitle = getBucketTitleByKey(destKey);
-      const destBody = ensureBucketBody(destTitle);
-
-      if (!destBody) return;
-
-      // Move the existing card node (no duplication)
-      destBody.appendChild(card);
-      refreshInventoryBucketCounts();
-
-      // Optional: keep search behavior consistent if you're currently searching
-      // (doesn't rerender; just re-applies existing hidden classes if you use them)
-      const q = (root.querySelector(".item-search")?.value || "").trim();
-      if (q.length) {
-        // If your search function relies on classes, it’s already applied.
-        // Leaving this blank on purpose to avoid re-triggering your animation pipeline.
+      const collapsed = this.actor.getFlag("midnight-gambit", "inventoryBucketCollapsed")?.[destKey];
+      if (wasEmpty && !collapsed && destBody.dataset.animating !== "1") {
+        setInventoryBucketHeaderCollapsed(destTitle, false);
+        destBody.hidden = false;
+        destBody.style.maxHeight = "";
       }
+
+      refreshInventoryBucketCounts();
+      html[0]?._mgInvRefreshInnerSeeAll?.();
     });
 
     // Open item sheet from an inventory card
@@ -4416,7 +4429,7 @@ _mgOpenSidebarCropper() {
           const desc  = def?.description || "";
           return `<span class="item-tag tag" data-tag-id="${safe(tagId)}" title="${safe(desc)}">${safe(label)}</span>`;
         })
-        .join(" ");
+        .concat(mgRenderGearUpgradeTags(item)).join(" ");
 
       let extraInfo = "";
 
@@ -6248,7 +6261,7 @@ async _mgOpenStatPicker({ title, current }) {
   }
 
   _mgCharacterAllowedDropTypes() {
-    return new Set(["weapon", "armor", "misc", "gambit", "guise", "move", "signaturePerk"]);
+    return new Set(["weapon", "armor", "misc", "gambit", "guise", "move", "signaturePerk", "upgrade"]);
   }
 
   _mgCharacterBlockedDropMessage({ documentName, type, tier } = {}) {
@@ -7121,7 +7134,7 @@ async _mgOpenStatPicker({ title, current }) {
 
     // Inventory instances always start neutral, even if the directory source was
     // created from a previously equipped, favorited, damaged, or stacked copy.
-    const dropItemData = ["weapon", "armor", "misc"].includes(rawType)
+    const dropItemData = ["weapon", "armor", "misc", "upgrade"].includes(rawType)
       ? mgSanitizeInventoryItemData(itemData, rawType)
       : itemData;
 
@@ -7130,7 +7143,7 @@ async _mgOpenStatPicker({ title, current }) {
 
     // Only force refresh for regular inventory items that fall through here.
     // Guises, Gambits, and Moves return earlier and manage their own refresh.
-    if (["weapon", "armor", "misc", "item"].includes(rawType)) {
+    if (["weapon", "armor", "misc", "item", "upgrade"].includes(rawType)) {
       this.render(false);
     }
 
@@ -7604,6 +7617,19 @@ async _mgOpenStatPicker({ title, current }) {
         }
 
         if (type === "move" || type === "signaturePerk") {
+          return this._onDropItemCreate(src.toObject());
+        }
+
+        if (type === "upgrade") {
+          if (!this.isEditable || !this.actor.isOwner) return false;
+          const card = event.target?.closest?.(".inventory-card[data-item-id]");
+          const gear = this.actor.items.get(card?.dataset.itemId);
+          if (gear && ["weapon", "armor", "misc"].includes(gear.type)) {
+            const installed = await mgInstallGearUpgrade(this.actor, gear.id, src);
+            if (installed) this.render(false);
+            return installed;
+          }
+          if (src.parent === this.actor) return false;
           return this._onDropItemCreate(src.toObject());
         }
 

@@ -574,7 +574,8 @@ async function mgCreateItem(folderId = null) {
 			["gambit", "Gambit"],
 			["move", "Move"],
 			["signaturePerk", "Signature Perk"],
-			["asset", "Asset"]
+			["asset", "Asset"],
+			["upgrade", "Upgrade"]
 		];
 
 		const result = await Dialog.wait({

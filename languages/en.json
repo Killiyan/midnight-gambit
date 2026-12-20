@@ -7,6 +7,7 @@
 	"TYPES.Item.move": "Move",
 	"TYPES.Item.signaturePerk": "Signature Perk",
 	"TYPES.Item.asset": "Asset",
+	"TYPES.Item.upgrade": "Upgrade",
 	"TYPES.Actor.character": "Character",
 	"TYPES.Actor.npc": "NPC",
 	"TYPES.Actor.crew": "Crew"

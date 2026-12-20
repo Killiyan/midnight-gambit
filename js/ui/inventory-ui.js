@@ -141,6 +141,12 @@ export function mgBindInventoryUI(html) {
       let mgInvCardHomes = null;         // Map(cardEl -> { parent, next })
       let mgInvBucketEls = null;         // cached bucket wrapper nodes (optional)
 
+      $tab[0]._mgSetInventorySearchHome = (card, parent) => {
+        if (!mgInvCardHomes?.has(card)) return false;
+        mgInvCardHomes.set(card, { parent, next: null });
+        return card.parentElement === mgInvSearchGrid;
+      };
+
       const ensureSearchGrid = () => {
         const tabEl = $tab?.[0];
         if (!tabEl) return null;
@@ -244,6 +250,7 @@ export function mgBindInventoryUI(html) {
           if (next && next.parentNode === parent) parent.insertBefore(card, next);
           else parent.appendChild(card);
         }
+        mgInvCardHomes = null;
       };
 
       const runSearchNow = () => {
@@ -264,6 +271,7 @@ export function mgBindInventoryUI(html) {
             return {
               body,
               hidden: !!body.hidden,
+              empty: !body.querySelector(".inventory-card, .inventory-item"),
               maxHeight: body.style.maxHeight,
               title,
               titleCollapsed: !!title?.classList?.contains("is-collapsed"),
@@ -385,6 +393,14 @@ export function mgBindInventoryUI(html) {
               for (const st of mgBucketPreSearchState) {
                 if (!st?.body) continue;
 
+                const empty = !st.body.querySelector(".inventory-card, .inventory-item");
+                if (empty !== st.empty) {
+                  const bucket = st.title?.dataset.bucket;
+                  const saved = this.actor?.getFlag("midnight-gambit", "inventoryBucketCollapsed");
+                  st.hidden = st.titleCollapsed = empty || saved?.[bucket] === true;
+                  st.maxHeight = "";
+                }
+
                 st.body.hidden = !!st.hidden;
                 if (st.body.hidden) st.body.style.maxHeight = "0px";
                 else st.body.style.maxHeight = st.maxHeight || "";
@@ -392,6 +408,8 @@ export function mgBindInventoryUI(html) {
                 if (st.title) {
                   st.title.classList.toggle("is-collapsed", !!st.titleCollapsed);
                   st.title.classList.toggle("active", !st.titleCollapsed);
+                  st.title.querySelector(".inventory-bucket-toggle")?.setAttribute("aria-expanded", String(!st.titleCollapsed));
+                  st.title.querySelector(".inventory-bucket-toggle i")?.classList.toggle("rotated", !st.titleCollapsed);
                   st.title.style.display = st.titleDisplay || "";
                 }
               }
@@ -1011,11 +1029,12 @@ export function mgBindInventoryUI(html) {
 
       const DEFAULT_CAP   = 140;  // px fallback if data-seeall-cap is missing
       const TRANSITION_MS = 500;  // keep in sync with CSS max-height transition
+      const getCap = wrap => Number(wrap.dataset.seeallCap) || DEFAULT_CAP;
 
       const setupOne = (wrap) => {
         if (!wrap) return;
 
-        const capAttr  = Number(wrap.dataset.seeallCap) || DEFAULT_CAP;
+        const capAttr  = getCap(wrap);
         const content  = wrap.querySelector(".mg-seeall-content");
         const toggle   = wrap.querySelector(".mg-seeall-toggle");
         if (!content || !toggle) return;
@@ -1038,6 +1057,7 @@ export function mgBindInventoryUI(html) {
           content.style.maxHeight = "";
         }
 
+        toggle.setAttribute("aria-expanded", String(expanded));
         if (icon) icon.classList.toggle("rotated", expanded);
       };
 
@@ -1062,7 +1082,7 @@ export function mgBindInventoryUI(html) {
           const icon = ev.currentTarget.querySelector("i");
           if (!wrap || !content || wrap.classList.contains("animating")) return;
 
-          const capAttr    = Number(wrap.dataset.seeallCap) || DEFAULT_CAP;
+          const capAttr    = getCap(wrap);
           const wasExpanded = wrap.classList.contains("expanded");
 
           const startHeight = content.clientHeight;
@@ -1083,6 +1103,7 @@ export function mgBindInventoryUI(html) {
 
           wrap.classList.add("animating");
           wrap.classList.toggle("expanded", !wasExpanded);
+          ev.currentTarget.setAttribute("aria-expanded", String(!wasExpanded));
           if (icon) icon.classList.toggle("rotated", !wasExpanded);
 
           const onEnd = (e) => {

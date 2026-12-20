@@ -1830,6 +1830,7 @@ Hooks.on("renderChatMessage", (message, html) => {
       label,
       actor: rollActor,
       edge,
+      loseEdge: btn.dataset.loseEdge === "true",
       auraLabel: "",
       auraAttrMod: 0,
       auraSourceActorId: "",
@@ -5668,6 +5669,7 @@ Hooks.on("renderChatMessage", (_message, html) => {
   // Delegate clicks from within this specific message's DOM
   html.on("click", ".tag, .asset-tag, .item-tag", (ev) => {
     const el = ev.currentTarget;
+    const upgradeEffect = el.dataset.upgradeEffect;
     const cfg = CONFIG.MidnightGambit || {};
 
     // Build a merged registry across all *TAGS arrays
@@ -5677,23 +5679,25 @@ Hooks.on("renderChatMessage", (_message, html) => {
 
     // Prefer data-tag-id; else match by label text
     let tagId = (el.dataset?.tagId || "").trim();
-    if (!tagId) {
+    if (!tagId && upgradeEffect === undefined) {
       const label = (el.textContent || "").trim();
       const byLabel = allDefs.find(t => (t.label || t.id) === label);
       tagId = byLabel?.id || "";
     }
-    if (!tagId) return;
-
     const def = allDefs.find(t => t.id === tagId);
-    if (!def) return;
+    if (!def && upgradeEffect === undefined) return;
 
     // Decode for clean & in title/body
-    const titleText = `${decodeHTML(def.label || tagId)}`;
-    const bodyHtml  = `<div class="mg-tag-dialog"><p>${decodeHTML(def.description || "No description available.")}</p></div>`;
+    const isUpgrade = upgradeEffect !== undefined;
+    const titleText = isUpgrade ? el.textContent.trim() : decodeHTML(def.label || tagId);
+    const bodyText = isUpgrade
+      ? Handlebars.escapeExpression(upgradeEffect || "No description available.")
+      : decodeHTML(def.description || "No description available.");
+    const bodyHtml = `<div class="mg-tag-dialog"><p>${bodyText}</p></div>`;
 
     // Dialog: set plain-text title post-render to avoid double-escaping
     const dlg = new Dialog(
-      { title: titleText, content: bodyHtml, buttons: { ok: { label: "Close" } } },
+      { title: isUpgrade ? Handlebars.escapeExpression(titleText) : titleText, content: bodyHtml, buttons: { ok: { label: "Close" } } },
       { classes: ["mg-tag-dialog"] }
     );
 

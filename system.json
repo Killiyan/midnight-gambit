@@ -37,14 +37,14 @@
   },
   "documentTypes": {
     "Actor": ["character", "npc", "crew"],
-    "Item": ["guise", "weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset"]
+    "Item": ["guise", "weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset", "upgrade"]
   },
   "system": {
     "gridDistance": 5,
     "gridUnits": "ft",
     "primaryTokenAttribute": "strain.mortal",
     "actorTypes": ["character", "npc", "crew"],
-    "itemTypes": ["guise", "weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset"]
+    "itemTypes": ["guise", "weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset", "upgrade"]
   },
   "config": {
     "actorTypes": {
@@ -62,7 +62,8 @@
       "misc": { "label": "Misc" },
       "move": { "label": "Move" },
       "signaturePerk": { "label": "Signature Perk" },
-      "asset":  { "label": "Asset" }
+      "asset":  { "label": "Asset" },
+      "upgrade": { "label": "Upgrade" }
     }
   },
   "packs": [

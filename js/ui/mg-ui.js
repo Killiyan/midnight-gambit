@@ -8,6 +8,7 @@ import { MGChatPopouts } from "./chat-popout.js";
 import { bindSheetPopouts } from "./sheet-popout.js";
 import { openDiceDesign } from "./dice-preview.js";
 import { openGroupCheck } from "./group-check.js";
+import { mgRenderGearUpgradeTags } from "../items/gear-upgrades.js";
 
 /* Midnight Gambit Custom UI
 ==============================================================================================================================================*/
@@ -664,7 +665,7 @@ async function mgPostOwnedInventoryItemToChat(actor, item) {
 			const desc = def?.description || "";
 			return `<span class="item-tag tag" data-tag-id="${mgAttr(tagId)}" title="${mgAttr(desc)}">${mgEsc(label)}</span>`;
 		})
-		.join(" ");
+		.concat(mgRenderGearUpgradeTags(item)).join(" ");
 
 	const mortalDamage = Number(system?.mortalStrainDamage ?? system?.strainDamage ?? 0) || 0;
 	const soulDamage = Number(system?.soulStrainDamage ?? 0) || 0;
@@ -3384,6 +3385,7 @@ export async function mgRollAttribute(actor, attrKey, options = {}) {
 		label: `Attr Roll: ${mgCapitalize(attrKey)}`,
 		actor,
 		edge,
+		loseEdge: options.loseEdge,
 		auraLabel: aura.label,
 		auraAttrMod,
 		auraSourceActorId: aura.sourceActorId,
@@ -3458,6 +3460,7 @@ export async function mgRollSkill(actor, skillKey, options = {}) {
 		label: `Skill Roll: ${attrKey === "react" && skillKey !== "spark" ? "React " : ""}${MG_SKILL_LABELS[skillKey] ?? skillKey}`,
 		actor,
 		edge,
+		loseEdge: options.loseEdge,
 		auraLabel: aura.label,
 		auraAttrMod,
 		auraSourceActorId: aura.sourceActorId,

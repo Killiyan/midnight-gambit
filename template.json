@@ -74,7 +74,7 @@
 	},
 
 	"Item": {
-		"types": ["guise", "weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset"],
+		"types": ["guise", "weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset", "upgrade"],
 		"guise": {
 			"system": {
 				"description": "",
@@ -94,6 +94,7 @@
 		},
 		"weapon": {
 			"system": {
+				"gearUpgrades": [],
 				"description": "",
 				"luxCost": 0,
 				"tags": [],
@@ -106,6 +107,7 @@
 		},
 		"armor": {
 			"system": {
+				"gearUpgrades": [],
 				"description": "",
 				"luxCost": 0,
 				"tags": [],
@@ -117,6 +119,7 @@
 		},
 		"misc": {
 			"system": {
+				"gearUpgrades": [],
 				"description": "",
 				"luxCost": 0,
 				"tags": [],
@@ -127,6 +130,19 @@
 				"strainDamage": 0,
 				"mortalCapacity": 0,
 				"soulCapacity": 0
+			}
+		},
+		"upgrade": {
+			"system": {
+				"description": "",
+				"luxCost": 0,
+				"quantity": 1,
+				"upgradeType": "fitting",
+				"fractured": false,
+				"tier": 1,
+				"gemColor": "red",
+				"slot": "prefix",
+				"enhancementImage": ""
 			}
 		},
 		"gambit": {

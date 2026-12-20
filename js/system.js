@@ -496,7 +496,7 @@ Hooks.once("init", async () => {
   // Register Item Sheets
   Items.unregisterSheet("core", ItemSheet);
   Items.registerSheet("midnight-gambit", MidnightGambitItemSheet, {
-    types: ["weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset"],
+    types: ["weapon", "armor", "misc", "gambit", "move", "signaturePerk", "asset", "upgrade"],
     makeDefault: true
   });
 

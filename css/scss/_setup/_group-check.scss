@@ -308,6 +308,10 @@
 		grid-template-columns: 1fr 1fr;
 		gap: .5rem;
 
+		[data-skip] {
+			grid-column: 1 / -1;
+		}
+
 		button {
 			@include mg-border();
 			color: $mg-blue-1;
