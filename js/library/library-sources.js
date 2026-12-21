@@ -28,7 +28,7 @@ const MG_BUILTIN_LIBRARY_PACKS = {
 
 export const MG_COMPENDIUM_CATEGORIES = [
 	{ id: "general", label: "Items", types: null, library: "" },
-	{ id: "shop", label: "Shop", types: ["weapon", "armor", "misc", "asset"], library: "Items Library" },
+	{ id: "shop", label: "Shop", types: ["weapon", "armor", "misc", "asset", "upgrade"], library: "Items Library" },
 	{ id: "moves", label: "Moves", types: ["move"], library: "Moves Library" },
 	{ id: "gambits", label: "Gambits", types: ["gambit"], library: "Gambit Library" },
 	{ id: "guises", label: "Guises", types: ["guise"], library: "" }
@@ -256,7 +256,8 @@ export const MG_ITEM_LIBRARY_TYPES = [
 	{ id: "weapon", label: "Weapons", icon: "fa-solid fa-sword" },
 	{ id: "armor", label: "Armor", icon: "fa-solid fa-shield" },
 	{ id: "misc", label: "Misc", icon: "fa-solid fa-briefcase" },
-	{ id: "asset", label: "Assets", icon: "fa-solid fa-vault" }
+	{ id: "asset", label: "Assets", icon: "fa-solid fa-vault" },
+	{ id: "upgrade", label: "Upgrades", icon: "fa-solid fa-gem" }
 ];
 
 export function mgCanReadItemShop(pack) {

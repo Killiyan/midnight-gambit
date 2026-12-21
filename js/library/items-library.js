@@ -81,7 +81,9 @@ export class ItemsLibraryApplication extends LibraryApplication {
       } : null,
       hasFocus: Boolean(selected),
       suppressFocusFade: Boolean(selected && this._suppressFocusFade),
-      canAdd: this.actor?.isOwner === true && ["character", "crew", "npc"].includes(this.actor.type) && (selected?.type !== "asset" || this.actor.type === "crew"),
+      canAdd: this.actor?.isOwner === true && ["character", "crew", "npc"].includes(this.actor.type)
+        && (selected?.type !== "asset" || this.actor.type === "crew")
+        && (selected?.type !== "upgrade" || this.actor.type === "character"),
       quantity: this._quantity,
       typeFilters: MG_ITEM_LIBRARY_TYPES.map(type => ({ ...type, checked: this.filters.types.has(type.id) }))
     };
@@ -221,6 +223,7 @@ export class ItemsLibraryApplication extends LibraryApplication {
       const card = (await this._getLibraryCards()).find(card => card.uuid === this.selectedUuid);
       if (!card) throw new Error("This shop item is no longer available.");
       if (card.type === "asset" && this.actor.type !== "crew") throw new Error("Assets can only be added to a crew inventory.");
+      if (card.type === "upgrade" && this.actor.type !== "character") throw new Error("Upgrades can only be added to a character inventory.");
       const data = mgSanitizeInventoryItemData(card.item);
       delete data._id;
       delete data.folder;

@@ -12,12 +12,10 @@ import {
 	normalizeMoveType
 } from "../../config.js";
 import {
-	MG_ENHANCEMENT_SLOTS,
 	MG_FITTING_COLORS,
 	MG_FITTING_TIERS,
 	getEnhancementImage,
 	getFittingImage,
-	normalizeEnhancementSlot,
 	normalizeFittingColor,
 	normalizeFittingTier
 } from "./gear-upgrade-options.js";
@@ -347,7 +345,6 @@ export class MidnightGambitItemSheet extends ItemSheet {
 			formData["system.fractured"] = kind === "fitting" && Boolean(formData["system.fractured"]);
 			formData["system.tier"] = tier;
 			formData["system.gemColor"] = color;
-			formData["system.slot"] = normalizeEnhancementSlot(formData["system.slot"] ?? system.slot);
 			formData["system.enhancementImage"] = enhancementImage;
 			formData.img = kind === "fitting" ? getFittingImage(tier, color) : enhancementImage;
 		}
@@ -529,8 +526,6 @@ export class MidnightGambitItemSheet extends ItemSheet {
 			context.fittingTier = normalizeFittingTier(context.system.tier);
 			context.fittingColor = normalizeFittingColor(context.system.gemColor);
 			context.fittingImage = getFittingImage(context.fittingTier, context.fittingColor);
-			context.enhancementSlots = MG_ENHANCEMENT_SLOTS;
-			context.enhancementSlot = normalizeEnhancementSlot(context.system.slot);
 			context.enhancementImage = getEnhancementImage(context.system.enhancementImage
 				|| (context.isFitting ? "" : this.item.img));
 			return context;

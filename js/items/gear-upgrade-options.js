@@ -2,7 +2,7 @@ export const MG_FITTING_TIERS = [1, 2, 3, 4];
 export const MG_FITTING_COLORS = {
 	red: "Red", blue: "Blue", black: "Black / Grey", purple: "Purple", green: "Green", white: "White"
 };
-export const MG_ENHANCEMENT_SLOTS = { prefix: "Prefix", suffix: "Suffix" };
+export const MG_ENHANCEMENT_SLOTS = ["prefix", "suffix"];
 
 const MG_FITTING_GEM_NAMES = {
 	red: "Red", blue: "Blue", black: "Black", purple: "Purple", green: "Green", white: "White"
@@ -25,13 +25,8 @@ export function normalizeFittingColor(value) {
 	return Object.hasOwn(MG_FITTING_GEM_NAMES, value) ? value : "red";
 }
 
-export function normalizeEnhancementSlot(value) {
-	return Object.hasOwn(MG_ENHANCEMENT_SLOTS, value) ? value : "prefix";
-}
-
 export function getFittingImage(tier, color) {
-	// T4 uses the T3 frame until it has dedicated artwork.
-	const frameTier = Math.min(normalizeFittingTier(tier), 3);
+	const frameTier = normalizeFittingTier(tier);
 	const gem = MG_FITTING_GEM_NAMES[normalizeFittingColor(color)];
 	return `${MG_FITTING_ART_PATH}/T${frameTier}-${gem}.png`;
 }

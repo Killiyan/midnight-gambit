@@ -1,4 +1,4 @@
-import { getEnhancementImage, getFittingImage, normalizeEnhancementSlot, normalizeFittingTier } from "./gear-upgrade-options.js";
+import { MG_ENHANCEMENT_SLOTS, getEnhancementImage, getFittingImage, normalizeFittingTier } from "./gear-upgrade-options.js";
 
 const GEAR_TYPES = new Set(["weapon", "armor", "misc"]);
 const pending = new WeakMap();
@@ -17,19 +17,20 @@ export function mgRenderGearUpgradeTags(item) {
   });
 }
 
-function getUpgradeSlot(system) {
-  return system.upgradeType === "enhancement"
-    ? normalizeEnhancementSlot(system.slot)
-    : `T${normalizeFittingTier(system.tier)}`;
+function getAvailableUpgradeSlot(system, entries) {
+  // Keep the existing enhancement slot IDs for saved gear, but allocate them automatically.
+  const slots = system.upgradeType === "enhancement"
+    ? MG_ENHANCEMENT_SLOTS
+    : [`T${normalizeFittingTier(system.tier)}`];
+  return slots.find(slot => !entries.some(entry => entry.slot === slot)) ?? null;
 }
 
 export async function mgChooseGearForUpgrade(actor, source) {
   if (!actor.isOwner || source?.type !== "upgrade" || source.parent !== actor) return false;
 
-  const slot = getUpgradeSlot(source.system);
   const targets = actor.items.filter(item =>
     GEAR_TYPES.has(item.type) && item.system.equipped &&
-    !mgGetGearUpgrades(item).some(entry => entry.slot === slot)
+    getAvailableUpgradeSlot(source.system, mgGetGearUpgrades(item)) !== null
   );
   if (!targets.length) {
     ui.notifications.warn("No equipped items have an open slot for this upgrade.");
@@ -90,10 +91,10 @@ export function mgInstallGearUpgrade(actor, gearId, source) {
     const system = upgrade.toObject().system;
     const fitting = system.upgradeType !== "enhancement";
     const tier = normalizeFittingTier(system.tier);
-    const slot = getUpgradeSlot(system);
     const entries = mgGetGearUpgrades(gear);
-    if (entries.some(entry => entry.slot === slot)) {
-      ui.notifications.warn(`${gear.name} already has an upgrade in that slot.`);
+    const slot = getAvailableUpgradeSlot(system, entries);
+    if (!slot) {
+      ui.notifications.warn(fitting ? `${gear.name} already has a fitting of that tier.` : `${gear.name} already has two enhancements.`);
       return false;
     }
 
@@ -101,11 +102,12 @@ export function mgInstallGearUpgrade(actor, gearId, source) {
       slot,
       name: upgrade.name,
       img: fitting ? getFittingImage(tier, system.gemColor) : getEnhancementImage(system.enhancementImage || upgrade.img),
-      system: { ...system, quantity: 1, favorite: false }
+      system: { ...system, ...(!fitting && { slot }), quantity: 1, favorite: false }
     };
     const next = [...entries, entry].sort((a, b) => {
-      const order = ["T1", "T2", "T3", "T4", "prefix", "suffix"];
-      return order.indexOf(a.slot) - order.indexOf(b.slot);
+      // Fittings remain ordered by tier; enhancements retain their installation order.
+      const rank = entry => entry.system.upgradeType === "enhancement" ? 5 : normalizeFittingTier(entry.system.tier);
+      return rank(a) - rank(b);
     });
     const change = { "system.gearUpgrades": next };
 

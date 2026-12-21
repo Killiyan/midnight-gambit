@@ -41,16 +41,6 @@
           <input type="checkbox" name="system.fractured" {{#if system.fractured}}checked{{/if}} />
         </label>
       </div>
-      <div data-upgrade-kind="enhancement" {{#if isFitting}}hidden{{/if}}>
-        <label class="form-group">
-          <span>Slot</span>
-          <select name="system.slot">
-            {{#each enhancementSlots}}
-              <option value="{{@key}}" {{#if (eq @key ../enhancementSlot)}}selected{{/if}}>{{this}}</option>
-            {{/each}}
-          </select>
-        </label>
-      </div>
       <label class="form-group">
         <span>Shop Cost (Lux)</span>
         <input type="number" name="system.luxCost" value="{{system.luxCost}}" min="0" step="1" />
