@@ -6,6 +6,13 @@
           <i class="fa-solid fa-shield-check" aria-hidden="true"></i>
           <span>Equip</span>
         </button>
+        {{#unless (eq item.system.upgradeType "enhancement")}}
+          <button type="button" class="item-filter-toggle {{#if item.system.fractured}}selected{{/if}}"
+            data-fracture-loose-fitting aria-pressed="{{#if item.system.fractured}}true{{else}}false{{/if}}">
+            <i class="fa-solid fa-gem" aria-hidden="true"></i>
+            <span>Fractured</span>
+          </button>
+        {{/unless}}
       {{/if}}
     {{else}}
       <button type="button" class="item-equipped item-filter-toggle {{#if item.system.equipped}}selected{{/if}}"
@@ -26,14 +33,19 @@
           {{#each upgrades}}
             <div class="mg-gear-upgrade-row{{#unless (eq system.upgradeType "enhancement")}}{{#if system.fractured}} fractured{{/if}}{{/unless}}"
               data-tooltip="{{stripHTML system.description}}"
+              {{#unless @root.isNpcInventory}}
+                {{#unless (eq system.upgradeType "enhancement")}}data-post-fitting="{{slot}}"{{/unless}}
+              {{/unless}}
               {{#if (and @root.editable (ne @root.isNpcInventory true))}}
                 {{#unless (eq system.upgradeType "enhancement")}}data-fracture-gear-upgrade="{{slot}}"{{/unless}}
               {{/if}}>
-              <img src="{{img}}" alt="" />
-              <span class="mg-gear-upgrade-name">{{name}}</span>
-              <span class="mg-gear-upgrade-slot">{{slot}}</span>
+              <img src="{{mgGearUpgradeImage this}}" alt="" />
+              <span class="mg-gear-upgrade-name"
+                {{#unless @root.isNpcInventory}}
+                  {{#unless (eq system.upgradeType "enhancement")}}role="button" tabindex="0" aria-label="Post {{name}} to chat"{{/unless}}
+                {{/unless}}>{{name}}</span>
               {{#if (and @root.editable (ne @root.isNpcInventory true))}}
-                <button type="button" data-remove-gear-upgrade="{{slot}}" aria-label="Remove {{name}}">
+                <button class="remove-upgrade" type="button" data-remove-gear-upgrade="{{slot}}" aria-label="Remove {{name}}">
                   <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                 </button>
               {{/if}}
@@ -135,7 +147,7 @@
 
                     <div class="card-overview">
                       <div class="card-media">
-                        <img class="item-card-img" src="{{item.img}}" alt="{{item.name}}" />
+                        <img class="item-card-img" src="{{mgGearUpgradeImage item}}" alt="{{item.name}}" />
                       </div>
 
                       <!--Only show this block if any strain/capacity value is actually meaningful-->
@@ -325,7 +337,7 @@
 
                     <div class="card-overview">
                       <div class="card-media">
-                        <img class="item-card-img" src="{{item.img}}" alt="{{item.name}}" />
+                        <img class="item-card-img" src="{{mgGearUpgradeImage item}}" alt="{{item.name}}" />
                       </div>
 
                       {{#if (or (gt item.system.mortalStrainDamage 0) (gt item.system.soulStrainDamage 0))}}
@@ -464,7 +476,7 @@
 
                     <div class="card-overview">
                       <div class="card-media">
-                        <img class="item-card-img" src="{{item.img}}" alt="{{item.name}}" />
+                        <img class="item-card-img" src="{{mgGearUpgradeImage item}}" alt="{{item.name}}" />
                       </div>
 
                       {{#if item.system.capacityDisplay.hasCapacity}}
@@ -617,7 +629,7 @@
 
                     <div class="card-overview">
                       <div class="card-media">
-                        <img class="item-card-img" src="{{item.img}}" alt="{{item.name}}" />
+                        <img class="item-card-img" src="{{mgGearUpgradeImage item}}" alt="{{item.name}}" />
                       </div>
 
                       {{!-- Only show this block if any strain/capacity value is actually meaningful --}}

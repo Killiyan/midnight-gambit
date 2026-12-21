@@ -150,6 +150,31 @@ function refreshCurrentHud(actor) {
 	if (hud?.object && (!actor || hud.object.actor?.uuid === actor.uuid)) refresh(hud);
 }
 
+function syncSelectedTokenHud() {
+	const hud = canvas?.hud?.token;
+	if (!hud) return;
+	const controlled = canvas.tokens?.controlled ?? [];
+	const token = controlled.length === 1 ? controlled[0] : null;
+	if (token?.actor && token._canHUD(game.user)) {
+		if (hud.object !== token) hud.bind(token);
+	} else if (hud.object && !controlled.includes(hud.object)) {
+		hud.clear();
+	}
+}
+
+Hooks.once("init", () => {
+	CONFIG.Token.objectClass = class MidnightGambitToken extends CONFIG.Token.objectClass {
+		_onClickLeft(event) {
+			const alreadySelected = this.controlled && !event.shiftKey && game.activeTool !== "target";
+			const result = super._onClickLeft(event);
+			// Foundry clears the HUD on a repeat click without firing controlToken.
+			if (alreadySelected) queueMicrotask(syncSelectedTokenHud);
+			return result;
+		}
+	};
+});
+
+Hooks.on("controlToken", () => queueMicrotask(syncSelectedTokenHud));
 Hooks.on("updateActor", actor => refreshCurrentHud(actor));
 Hooks.on("updateToken", token => {
 	const hud = canvas?.hud?.token;

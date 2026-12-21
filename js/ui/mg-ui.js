@@ -9,6 +9,7 @@ import { bindSheetPopouts } from "./sheet-popout.js";
 import { openDiceDesign } from "./dice-preview.js";
 import { openGroupCheck } from "./group-check.js";
 import { mgRenderGearUpgradeTags } from "../items/gear-upgrades.js";
+import { mgInventoryChatIcon } from "../items/inventory.js";
 
 /* Midnight Gambit Custom UI
 ==============================================================================================================================================*/
@@ -694,7 +695,7 @@ async function mgPostOwnedInventoryItemToChat(actor, item) {
 	const descHtml = system?.description
 		? await TextEditor.enrichHTML(String(system.description ?? ""), { async: true, secrets: false })
 		: "";
-	const icon = type === "weapon" ? "fa-solid fa-sword" : type === "armor" ? "fa-solid fa-shield" : "fa-solid fa-backpack";
+	const icon = mgInventoryChatIcon(type);
 	const itemImg = item?.img || "icons/svg/item-bag.svg";
 
 	await ChatMessage.create({

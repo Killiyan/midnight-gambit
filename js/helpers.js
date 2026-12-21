@@ -1,6 +1,10 @@
 import { mgGetGearUpgrades } from "./items/gear-upgrades.js";
+import { getEnhancementImage } from "./items/gear-upgrade-options.js";
 
 Handlebars.registerHelper("mgGetGearUpgrades", mgGetGearUpgrades);
+Handlebars.registerHelper("mgGearUpgradeImage", item => item.system?.upgradeType === "enhancement"
+  ? getEnhancementImage(item.system.enhancementImage || item.img)
+  : item.img);
 
 //Adding Handlebars range for Strain later
 Handlebars.registerHelper("range", function (start, end, options) {

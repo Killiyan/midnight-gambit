@@ -1,5 +1,5 @@
 import { mgGetCompendiumCategory } from "../library/library-sources.js";
-import { getFittingImage } from "./gear-upgrade-options.js";
+import { getEnhancementImage, getFittingImage } from "./gear-upgrade-options.js";
 import {
   getGambitCostForTier,
   normalizeGambitTier,
@@ -13,8 +13,12 @@ export class MidnightGambitItem extends Item {
   async _preCreate(data, options, user) {
     const allowed = await super._preCreate(data, options, user);
     if (allowed === false) return false;
-    if (this.type === "upgrade" && this.system?.upgradeType !== "enhancement") {
-      this.updateSource({ img: getFittingImage(this.system?.tier, this.system?.gemColor) });
+    if (this.type === "upgrade") {
+      const system = this.system;
+      const img = system.upgradeType === "enhancement"
+        ? getEnhancementImage(system.enhancementImage || this.img)
+        : getFittingImage(system.tier, system.gemColor);
+      this.updateSource({ img });
     }
     return allowed;
   }

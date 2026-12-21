@@ -5,6 +5,16 @@ import { mgFindActorCrew, mgSendInventoryItem } from "./inventory-trade.js";
 
 const INVENTORY_TYPES = new Set(["weapon", "armor", "misc"]);
 
+export function mgInventoryChatIcon(type) {
+  switch (type) {
+    case "weapon": return "fa-solid fa-sword";
+    case "armor": return "fa-solid fa-shield";
+    case "asset": return "fa-solid fa-vault";
+    case "upgrade": return "fa-solid fa-gem";
+    default: return "fa-solid fa-rectangles-mixed";
+  }
+}
+
 export function mgPrepareInventoryCapacity(items) {
   for (const item of items) {
     item.system.remainingCapacity ??= {};
@@ -97,7 +107,7 @@ export function mgBindNpcInventory(sheet, html) {
     if (!item) return;
     const description = await TextEditor.enrichHTML(item.system.description ?? '', { async: true, secrets: sheet.actor.isOwner });
     await ChatMessage.create({ speaker: ChatMessage.getSpeaker({ actor: sheet.actor }),
-      content: `<div class="chat-item"><h2>${Handlebars.escapeExpression(item.name)}</h2>${description}</div>` });
+      content: `<div class="chat-item"><h2><i class="${mgInventoryChatIcon(item.type)}"></i> ${Handlebars.escapeExpression(item.name)}</h2>${description}</div>` });
   });
   cards().attr('draggable', 'true').on('dragstart', event => {
     const item = getItem(event);

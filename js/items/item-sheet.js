@@ -15,6 +15,7 @@ import {
 	MG_ENHANCEMENT_SLOTS,
 	MG_FITTING_COLORS,
 	MG_FITTING_TIERS,
+	getEnhancementImage,
 	getFittingImage,
 	normalizeEnhancementSlot,
 	normalizeFittingColor,
@@ -339,7 +340,8 @@ export class MidnightGambitItemSheet extends ItemSheet {
 				? "enhancement" : "fitting";
 			const tier = normalizeFittingTier(formData["system.tier"] ?? system.tier);
 			const color = normalizeFittingColor(formData["system.gemColor"] ?? system.gemColor);
-			const enhancementImage = formData.img ?? (system.enhancementImage || MG_ITEM_CARD_IMAGE);
+			const enhancementImage = getEnhancementImage(formData.img ?? (system.enhancementImage ||
+				(system.upgradeType === "enhancement" ? this.item.img : "")));
 
 			formData["system.upgradeType"] = kind;
 			formData["system.fractured"] = kind === "fitting" && Boolean(formData["system.fractured"]);
@@ -529,8 +531,8 @@ export class MidnightGambitItemSheet extends ItemSheet {
 			context.fittingImage = getFittingImage(context.fittingTier, context.fittingColor);
 			context.enhancementSlots = MG_ENHANCEMENT_SLOTS;
 			context.enhancementSlot = normalizeEnhancementSlot(context.system.slot);
-			context.enhancementImage = context.system.enhancementImage
-				|| (context.isFitting ? MG_ITEM_CARD_IMAGE : context.itemDisplayImg);
+			context.enhancementImage = getEnhancementImage(context.system.enhancementImage
+				|| (context.isFitting ? "" : this.item.img));
 			return context;
 		}
 		context.gambitTiers = GAMBIT_TIERS;

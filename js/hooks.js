@@ -1139,7 +1139,7 @@ function renderMoveHandCards(actor, cardsWrap, handHtml, moveItems) {
     div.dataset.moveKind = move.kind;
     div.style.setProperty("--stack-index", String(i + 1));
     div.innerHTML = `
-      <div class="gambit-move-kind"><i class="fa-solid ${mgGetMoveKindIcon(move)}"></i> ${mgEscapeHtml(move.label)}</div>
+      <div class="gambit-move-kind"><i class="${mgGetMoveKindIcon(move)}"></i> ${mgEscapeHtml(move.label)}</div>
       <div class="gambit-title">${mgEscapeHtml(move.name)}</div>
     `;
 
@@ -1394,7 +1394,7 @@ async function mgPostMove(actor, move) {
     speaker: ChatMessage.getSpeaker({ actor }),
     content: `
       <div class="chat-move">
-        <h2><i class="fa-solid ${icon}"></i> ${mgEscapeHtml(move.name)}</h2>
+        <h2><i class="${icon}"></i> ${mgEscapeHtml(move.name)}</h2>
         ${descHtml}
       </div>
     `
@@ -1414,7 +1414,7 @@ async function mgPreviewMove(actor, move) {
       <button class="mg-gz-close" type="button" title="Close" aria-label="Close">
         <i class="fa-solid fa-xmark"></i>
       </button>
-      <div class="gambit-move-kind"><span><i class="fa-solid ${icon}"></i> ${mgEscapeHtml(move.label)}</span></div>
+      <div class="gambit-move-kind"><span><i class="${icon}"></i> ${mgEscapeHtml(move.label)}</span></div>
       <h2 class="gambit-title">${mgEscapeHtml(move.name)}</h2>
       <div class="mg-gz-body">${descHtml || "<em>No description.</em>"}</div>
       <button class="mg-gz-play mg-gz-post-move" type="button">
@@ -1444,11 +1444,11 @@ async function mgPreviewMove(actor, move) {
 }
 
 function mgGetMoveKindIcon(move) {
-  if (move?.icon) return move.icon;
+  if (move?.icon) return `fa-solid ${move.icon}`;
 
   switch (move?.kind) {
     case "team":
-      return "fa-people-arrows";
+      return "fa-solid fa-people-arrows";
     case "signature":
       return "fa-kit fa-signature-perk";
     case "learned":

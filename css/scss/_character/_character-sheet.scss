@@ -748,7 +748,7 @@ ol li {
         color:$mg-ivory;
 
         // Character sheet button tweak. Remove later if I don't like
-        button:not(.tox-tbtn):not(.inventory-bucket-toggle):not(.crew-inventory-bucket-toggle):not(.mg-card-toggle):not(.post-gambit):not(.status-buttons button):not(.delete-move):not(.mg-hand-order-eye):not(.mg-primary-toggle):not(.mg-seeall-toggle):not(.mg-card-toggle):not(.item-filter-toggle):not(.edge-button):not(.mg-init-actions button):not(:where(.is-slim .strain-container .cap-tick)):not(.mg-companion-menu-toggle):not(:where(.mg-debuffs button)),
+        button:not(.tox-tbtn):not(.inventory-bucket-toggle):not(.crew-inventory-bucket-toggle):not(.mg-card-toggle):not(.post-gambit):not(.status-buttons button):not(.delete-move):not(.mg-hand-order-eye):not(.mg-primary-toggle):not(.mg-seeall-toggle):not(.mg-card-toggle):not(.item-filter-toggle):not(.edge-button):not(.mg-init-actions button):not(:where(.is-slim .strain-container .cap-tick)):not(.mg-companion-menu-toggle):not(:where(.mg-debuffs button)):not(.remove-upgrade),
         form button:not(:where(.mg-debuffs button)),
         .dialog-button {
           background: $mg-blue-4;
@@ -3289,38 +3289,104 @@ ol li {
 				display: flex;
 				align-items: center;
 				gap: .45rem;
-				margin-bottom: .35rem;
-				padding: .25rem .4rem;
-				background: $mg-blue-main;
+				margin-bottom: .5rem;
+				padding: .75rem .5rem;
+        --mg-accordion-toggle-image: url("../assets/images/accordion-toggle.jpg");
+        background-image:
+          radial-gradient(circle at 50% 0%,
+          rgba(197, 212, 236, 0.22) 0%,
+          rgba(197, 212, 236, 0.10) 35%,
+          rgba(18, 33, 55, 0.00) 70%
+          ),
+          var(--mg-accordion-toggle-image);
+        background-repeat: no-repeat;
+        background-size: cover, auto 115%;
+        background-position: center, 50% 34%;
+        background-blend-mode: soft-light, multiply;
+        background-color: $mg-blue-3;
+        transition:
+          background-color .5s ease,
+          background-position 2.5s cubic-bezier(.2, .8, .2, 1),
+          background-size 2.5s cubic-bezier(.2, .8, .2, 1),
+          color .5s ease,
+          border .5s ease;
 				border: 2px solid $mg-blue-main-2;
 				border-radius: .4rem;
 				color: $mg-blue-1;
+        position: relative;
+        overflow: hidden;
+
+        &::after {
+          content: '';
+          width: 100%;
+          height: 100%;
+          background: linear-gradient(
+            90deg,
+            rgba($mg-blue-4, 1) 40%,
+            rgba($mg-blue-4, 0) 100%
+          );
+          position: absolute;
+          left: 0;
+          top: 0;
+          opacity: 1;
+          transition: opacity .5s ease, background .5s ease;
+          pointer-events: none;
+        }
+        
+        &.fractured {
+          border-color: $mg-alert-2;
+          background-color: $mg-alert-2;
+        }
 
 				img {
 					width: 1.6rem;
 					height: 1.6rem;
 					object-fit: contain;
 					border: 0;
+          position: relative;
+          z-index: 2;
 				}
 
 				.mg-gear-upgrade-name {
+          @include tiller();
+          font-size: 1rem;
+          font-weight: 700;
+          color: $mg-blue-1;
 					flex: 1;
 					min-width: 0;
 					overflow-wrap: anywhere;
+          position: relative;
+          z-index: 2;
+          @include mg-shadow();
 				}
 
 				.mg-gear-upgrade-slot {
 					@include oswald();
 					font-size: .7rem;
 					text-transform: uppercase;
+          position: relative;
+          z-index: 2;          
 				}
 
 				button {
 					flex: none;
+          justify-content: center;
+          align-items: center;
 					width: 1.5rem;
 					min-height: 1.5rem;
 					padding: 0;
 					margin: 0;
+          z-index: 2;
+          height: 100%;
+          position: absolute;
+          right: 0;
+          border-radius: 0;
+          border: 0;
+          border-left: 2px solid $mg-blue-main;
+          
+          i {
+            margin: 0;
+          }
 				}
 			}
 		}

@@ -1,4 +1,4 @@
-import { getFittingImage, normalizeEnhancementSlot, normalizeFittingTier } from "./gear-upgrade-options.js";
+import { getEnhancementImage, getFittingImage, normalizeEnhancementSlot, normalizeFittingTier } from "./gear-upgrade-options.js";
 
 const GEAR_TYPES = new Set(["weapon", "armor", "misc"]);
 const pending = new WeakMap();
@@ -100,7 +100,7 @@ export function mgInstallGearUpgrade(actor, gearId, source) {
     const entry = {
       slot,
       name: upgrade.name,
-      img: fitting ? getFittingImage(tier, system.gemColor) : upgrade.img,
+      img: fitting ? getFittingImage(tier, system.gemColor) : getEnhancementImage(system.enhancementImage || upgrade.img),
       system: { ...system, quantity: 1, favorite: false }
     };
     const next = [...entries, entry].sort((a, b) => {
@@ -147,7 +147,7 @@ export function mgRemoveGearUpgrade(actor, gearId, slot) {
 
     const change = { "system.gearUpgrades": entries.filter(upgrade => upgrade !== entry) };
     if (enhancement) {
-      await gear.update(change);
+      await gear.update(change, { render: false });
       return true;
     }
 
@@ -156,7 +156,7 @@ export function mgRemoveGearUpgrade(actor, gearId, slot) {
     }], { render: false });
     if (!returned) return false;
     try {
-      await gear.update(change);
+      await gear.update(change, { render: false });
     } catch (error) {
       await returned.delete();
       throw error;

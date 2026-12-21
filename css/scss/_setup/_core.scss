@@ -31,6 +31,20 @@ input[type="text"], input[type="number"], input[type="password"], input[type="da
   }   
 }
 
+/* Lux Stepper
+----------------------------------------------------------------------*/
+.lux-controls {
+	input.lux-value[type="number"] {
+		appearance: textfield;
+
+		&::-webkit-inner-spin-button,
+		&::-webkit-outer-spin-button {
+			-webkit-appearance: none;
+			margin: 0;
+		}
+	}
+}
+
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;

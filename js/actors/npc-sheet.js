@@ -248,7 +248,7 @@ export class MidnightGambitNpcSheet extends ActorSheet {
 
       const chatContent = `
         <div class="chat-move">
-          <h2><i class="fa-solid fa-hand-fist"></i> ${escapeChatHtml(name)}</h2>
+          <h2><i class="fa-kit ${item?.system?.learned ? "fa-learned-moves" : "fa-basic-move"}"></i> ${escapeChatHtml(name)}</h2>
           ${descHtml ? `<div class="chat-move-desc">${descHtml}</div>` : ""}
           ${tagsHtml}
         </div>

@@ -4,8 +4,8 @@ import { canUsePersonalDiceDesign, openDiceDesign } from "../ui/dice-preview.js"
 import { mgBindInventoryUI } from "../ui/inventory-ui.js";
 import { openCompanionDialog } from "../ui/companion.js";
 import { mgFindActorCrew, mgSendInventoryItem, mgResolvePrimaryGuise } from "../items/inventory-trade.js";
-import { mgPrepareInventoryCapacity, mgRepairInventoryItem } from "../items/inventory.js";
-import { mgChooseGearForUpgrade, mgInstallGearUpgrade, mgRemoveGearUpgrade, mgRenderGearUpgradeTags, mgSetFittingFractured } from "../items/gear-upgrades.js";
+import { mgInventoryChatIcon, mgPrepareInventoryCapacity, mgRepairInventoryItem } from "../items/inventory.js";
+import { mgChooseGearForUpgrade, mgGetGearUpgrades, mgInstallGearUpgrade, mgRemoveGearUpgrade, mgRenderGearUpgradeTags, mgSetFittingFractured } from "../items/gear-upgrades.js";
 import { evaluateRoll, mgApplyStrainAttributePenalty, mgGetStrainEffectBadge, mgGetStrainRollEffects } from "../roll-utils.js";
 import { GambitDeckBuilderApplication } from "../gambits/gambit-deck-builder.js";
 import { MovesLibraryApplication } from "../library/moves-library.js";
@@ -2042,6 +2042,25 @@ _mgOpenSidebarCropper() {
 
     this._mgBindSheetWideDrop(html);
     if (this.isEditable) {
+      html.find("[data-fracture-loose-fitting]").on("click", async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        const button = event.currentTarget;
+        const item = this.actor.items.get(button.closest(".inventory-card").dataset.itemId);
+        if (item?.type !== "upgrade" || item.system.upgradeType === "enhancement") return;
+        const fractured = !item.system.fractured;
+        button.disabled = true;
+        try {
+          await item.update({ "system.fractured": fractured }, { render: false });
+          button.classList.toggle("selected", fractured);
+          button.setAttribute("aria-pressed", String(fractured));
+        } catch (error) {
+          console.error("MG | Could not update the fitting:", error);
+          ui.notifications.error("Could not update the fitting.");
+        } finally {
+          button.disabled = false;
+        }
+      });
       html.find("[data-fracture-gear-upgrade]").on("contextmenu", async event => {
         if (event.target.closest("button")) return;
         event.preventDefault();
@@ -2091,7 +2110,9 @@ _mgOpenSidebarCropper() {
         const gearId = button.closest(".inventory-card").dataset.itemId;
         button.disabled = true;
         try {
-          if (await mgRemoveGearUpgrade(this.actor, gearId, button.dataset.removeGearUpgrade)) this.render(false);
+          if (await mgRemoveGearUpgrade(this.actor, gearId, button.dataset.removeGearUpgrade)) {
+            this.render(false, { mgPreserveInventory: true });
+          }
         } catch (error) {
           console.error("MG | Could not remove the upgrade:", error);
           ui.notifications.error("Could not remove the upgrade.");
@@ -2644,7 +2665,7 @@ _mgOpenSidebarCropper() {
 
       const chatContent = `
         <div class="chat-move">
-          <h2><i class="fa-kit fa-basic-move"></i> ${mgEscapeChatHtml(name)}</h2>
+          <h2><i class="fa-kit ${item?.system?.learned ? "fa-learned-moves" : "fa-basic-move"}"></i> ${mgEscapeChatHtml(name)}</h2>
           ${descHtml ? `<div class="chat-move-desc">${descHtml}</div>` : ""}
           ${tagsHtml}
         </div>
@@ -4387,15 +4408,26 @@ _mgOpenSidebarCropper() {
     });
 
     // Posting Inventory Items to Chat (Weapons / Armor / Misc) via header click
-    html.find(".tab-inventory .post-item").on("click", async (event) => {
+    html.find("[data-post-fitting] [role='button']").on("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      event.currentTarget.click();
+    });
+
+    html.find(".tab-inventory .post-item, .tab-inventory [data-post-fitting]").on("click", async (event) => {
+      const fittingSlot = event.currentTarget.dataset.postFitting;
+      if (fittingSlot && event.target.closest("button")) return;
       event.preventDefault();
       event.stopPropagation();
 
       // Resolve item from the header or parent card
       const header   = event.currentTarget;
       const itemId   = header.dataset.itemId
-        || header.closest(".inventory-item")?.dataset?.itemId;
-      const item     = this.actor.items.get(itemId);
+        || header.closest(".inventory-card, .inventory-item")?.dataset?.itemId;
+      const gear = this.actor.items.get(itemId);
+      const item = fittingSlot
+        ? mgGetGearUpgrades(gear).find(entry => entry.slot === fittingSlot && entry.system.upgradeType !== "enhancement")
+        : gear;
       if (!item) return;
 
       const { name, system, type } = item;
@@ -4534,7 +4566,7 @@ _mgOpenSidebarCropper() {
 
       const content = `
         <div class="chat-item">
-          <h2><i class="fa-solid fa-shield"></i> ${safe(name)}</h2>
+          <h2><i class="${mgInventoryChatIcon(fittingSlot ? "upgrade" : type)}"></i> ${safe(name)}</h2>
           <figure class="chat-item-image">
             <img src="${safe(itemImg)}" alt="${safe(name)}" loading="lazy" />
           </figure>
@@ -7156,12 +7188,44 @@ async _mgOpenStatPicker({ title, current }) {
     const previousDebuffs = bodyBefore?.querySelector("[data-mg-sheet-debuffs] .mg-debuffs");
     const scrollTop = bodyBefore?.scrollTop ?? 0;
     const activeTab = this._mgGetActiveSheetTab();
+    const cardSelector = ".tab-inventory .inventory-card[data-item-id]";
+    const reveals = [".mg-gear-upgrades", ".mg-seeall-wrap:not(.mg-gear-upgrades)", ".tags-wrap"];
+    const inventoryState = new Map();
+    if (options.mgPreserveInventory) {
+      for (const card of bodyBefore?.querySelectorAll(cardSelector) ?? []) {
+        inventoryState.set(card.dataset.itemId, {
+          expanded: card.classList.contains("expanded"),
+          reveals: reveals.filter(selector => card.querySelector(selector)?.classList.contains("expanded"))
+        });
+      }
+    }
 
     await super._render(force, options);
 
     this._mgRestoreSheetTab(activeTab);
 
     const bodyAfter = this.element?.[0]?.querySelector?.(".window-content");
+    if (inventoryState.size) {
+      for (const card of bodyAfter?.querySelectorAll(cardSelector) ?? []) {
+        const state = inventoryState.get(card.dataset.itemId);
+        if (!state) continue;
+        if (state.expanded) {
+          card.classList.add("expanded");
+          card.style.maxHeight = "none";
+          card.style.overflow = "visible";
+          card.querySelector(".card-seeall-toggle i")?.classList.add("rotated");
+        }
+        for (const selector of state.reveals) card.querySelector(selector)?.classList.add("expanded");
+      }
+      this.element?.[0]?._mgRefreshTagsOverflow?.();
+      this.element?.[0]?._mgInvRefreshInnerSeeAll?.();
+      const searchBefore = bodyBefore?.querySelector(".tab-inventory .item-search");
+      const searchAfter = bodyAfter?.querySelector(".tab-inventory .item-search");
+      if (searchBefore?.value && searchAfter) {
+        searchAfter.value = searchBefore.value;
+        searchAfter.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    }
     const debuffMount = bodyAfter?.querySelector("[data-mg-sheet-debuffs]");
     if (debuffMount && !debuffMount.firstElementChild) {
       const escape = Handlebars.escapeExpression;
