@@ -637,6 +637,9 @@ export function openDiceDesign(campaign = false) {
 // Translate Foundry results into physics dice, load their textures, then run playback and pointer interaction.
 const activePreviews = new Set();
 
+// 3D Roll Diagnostics
+let diceDiagnosticSequence = 0;
+
 // Compare projected positions so rolls can share the tray even after a viewport resize.
 function dieFootprint(die, layout) {
   const [x, y, z] = die.p;
@@ -704,6 +707,17 @@ function drawRollPortrait(ctx, die, portrait, initial, opacity, offsetX, offsetY
 }
 
 export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor = roller?.character) {
+  // 3D Roll Diagnostics
+  const diagnosticId = ++diceDiagnosticSequence;
+  const diagnosticStart = performance.now();
+  const diagnostic = (stage, details = {}) => {
+    // 3D Roll Diagnostics
+    console.log(`[MG 3D Roll #${diagnosticId}] ${stage}`, {
+      ms: Math.round(performance.now() - diagnosticStart), ...details
+    });
+  };
+  // 3D Roll Diagnostics
+  diagnostic("01 Preview requested", {rollCount: rolls.length, visibility: document.visibilityState});
   // Expand a d100 into tens and ones while preserving whether the original result was kept.
   const pools = rolls.map(roll => (roll.dice ?? [])
     .filter(term => term.faces === 100 || Object.hasOwn(DICE_SHAPES, term.faces))
@@ -719,19 +733,30 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
         ];
       })))
     .filter(pool => pool.length);
+  // 3D Roll Diagnostics
+  diagnostic("02 Dice pools prepared", {poolSizes: pools.map(pool => pool.length)});
   if (!pools.length) return;
   const design = getDiceDesign(roller);
   const faceSets = new Set(pools.flat().map(die => String(die.faceSet ?? die.sides)));
+  // 3D Roll Diagnostics
+  diagnostic("03 Loading artwork", {faceSets: [...faceSets]});
   const textures = Object.fromEntries(await Promise.all(
     [...faceSets].map(async faceSet => [faceSet, await getCachedArtwork(design, faceSet)])
   ));
+  // 3D Roll Diagnostics
+  diagnostic("04 Artwork ready", {faceSets: Object.keys(textures)});
 
   const [initialLeft, initialRight] = trayEdges(window.innerWidth);
   const trayWidth = initialRight - initialLeft;
   const trayHeight = window.innerHeight;
+  // 3D Roll Diagnostics
+  diagnostic("05 Tray measured", {trayWidth, trayHeight, initialLeft, initialRight,
+    viewportWidth: window.innerWidth, pixelRatio: window.devicePixelRatio});
   if (trayWidth < 1 || trayHeight < 1) return;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
+  // 3D Roll Diagnostics
+  diagnostic("06 Canvas context", {available: !!ctx});
   if (!ctx) return;
 
   canvas.setAttribute("aria-hidden", "true");
@@ -744,7 +769,14 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
   const portraitOffsetY = Number.isFinite(offsetY) ? offsetY : -1;
 
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const {dice, frames, marks} = planDiceRoll(pools, trayWidth, trayHeight, reducedMotion);
+  // 3D Roll Diagnostics
+  diagnostic("07 Physics planning", {reducedMotion});
+  const {dice, frames, marks} = planDiceRoll(pools, trayWidth, trayHeight, reducedMotion, diagnostic);
+  // 3D Roll Diagnostics
+  diagnostic("08 Physics ready", {frames: frames.length, diceCount: dice.length,
+    durationMs: frames.length / 120 * 1000, staticFallback: frames.length === 0,
+    fallbackReason: frames.length ? null : reducedMotion ? "reduced motion" : "simulation did not settle",
+    firstPose: frames[0]?.[0], lastPose: frames[frames.length - 1]?.[0]});
   const started = performance.now();
   const duration = frames.length / 120 * 1000;
   const listeners = new AbortController();
@@ -761,6 +793,8 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
       return drawOrder.findLast(body => body.hitFaces?.some(face => containsPoint(face, x, y)));
     },
     close() {
+      // 3D Roll Diagnostics
+      diagnostic("Roll closed", {landed, renderedFrames: diagnosticRenderedFrames});
       listeners.abort();
       canvas.remove();
       activePreviews.delete(preview);
@@ -780,6 +814,15 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
   let layout;
   const nudges = new Map();
   let lastPlacementCheck = -Infinity;
+  // 3D Roll Diagnostics
+  let diagnosticCallbacks = 0;
+  let diagnosticRenderedFrames = 0;
+  let diagnosticAnimatedFrames = 0;
+  let diagnosticLastFrame = null;
+  let diagnosticMaxGap = 0;
+  let diagnosticMilestone = -1;
+  let diagnosticBlocked = false;
+  let diagnosticLandingDrawn = false;
   const capture = {capture: true, signal: listeners.signal};
   const consume = event => {
     event.preventDefault();
@@ -852,7 +895,18 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
   // Fit the canvas to the viewport and clip drawing to the currently visible tray.
   function frame(now) {
     if (!activePreviews.has(preview)) return;
+    // 3D Roll Diagnostics
+    diagnosticCallbacks++;
+    if (diagnosticLastFrame !== null) diagnosticMaxGap = Math.max(diagnosticMaxGap, now - diagnosticLastFrame);
+    diagnosticLastFrame = now;
+    if (diagnosticCallbacks === 1) {
+      // 3D Roll Diagnostics
+      diagnostic("10 First animation callback", {now, started, elapsedMs: now - started,
+        clockNow: performance.now(), durationMs: duration, visibility: document.visibilityState});
+    }
     if (!drag && now >= expires) {
+      // 3D Roll Diagnostics
+      diagnostic("Playback expired", {elapsedMs: now - started, renderedFrames: diagnosticRenderedFrames});
       preview.close();
       return;
     }
@@ -869,10 +923,16 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
     ctx.clearRect(0, 0, width, height);
     const [left, right] = trayEdges(width);
     if (right <= left || height <= 0) {
+      // 3D Roll Diagnostics
+      if (!diagnosticBlocked) diagnostic("Playback blocked: invalid tray", {left, right, height});
+      diagnosticBlocked = true;
       layout = null;
       requestAnimationFrame(frame);
       return;
     }
+    // 3D Roll Diagnostics
+    if (diagnosticBlocked) diagnostic("Playback tray recovered", {left, right, height, elapsedMs: now - started});
+    diagnosticBlocked = false;
     const scale = Math.min(1, (right - left) / trayWidth, height / trayHeight);
     const origin = left + (right - left - trayWidth * scale) / 2;
     if (layout?.left !== left || layout?.right !== right || layout?.height !== height) {
@@ -903,6 +963,10 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
       frames[index].forEach((pose, i) => Object.assign(dice[i], pose));
     }
     if (elapsed >= duration && !landed) {
+      // 3D Roll Diagnostics
+      diagnostic("12 Landing reached", {elapsedMs: elapsed, durationMs: duration,
+        callbacks: diagnosticCallbacks, animatedFrames: diagnosticAnimatedFrames,
+        maxFrameGapMs: diagnosticMaxGap, plannedFrames: frames.length});
       landed = true;
       lastStep = Math.floor(tick);
       for (const die of dice) {
@@ -968,8 +1032,25 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
       }
     }
     ctx.restore();
+    // 3D Roll Diagnostics
+    diagnosticRenderedFrames++;
+    if (!landed) diagnosticAnimatedFrames++;
+    const diagnosticProgress = duration ? Math.min(4, Math.floor(elapsed / duration * 4)) : 4;
+  if (diagnosticProgress > diagnosticMilestone || (landed && !diagnosticLandingDrawn)) {
+      diagnosticMilestone = diagnosticProgress;
+      diagnosticLandingDrawn = landed;
+      // 3D Roll Diagnostics
+      diagnostic(landed ? "13 Landed dice drawn" : "11 Animation frame drawn", {
+        elapsedMs: elapsed, durationMs: duration, frameIndex: frames.length ? Math.min(frames.length - 1, Math.floor(tick)) : null,
+        renderedFrames: diagnosticRenderedFrames, maxFrameGapMs: diagnosticMaxGap, visibility: document.visibilityState,
+        tray: {left, right, height, scale}, canvas: {width: canvas.width, height: canvas.height},
+        firstDie: dice[0] ? {position: [...dice[0].p], rotation: [...dice[0].q], visibleFaces: dice[0].hitFaces?.length ?? 0} : null
+      });
+    }
     requestAnimationFrame(frame);
   }
+  // 3D Roll Diagnostics
+  diagnostic("09 Playback scheduled", {durationMs: duration, started});
   requestAnimationFrame(frame);
 }
 
@@ -978,6 +1059,10 @@ export async function previewDiceRoll(rolls, keptRoll, roller = game.user, actor
 ==============================================================================================================================================*/
 // Play a new visible roll on each client using its author’s appearance and the saved kept-pool index.
 Hooks.on("createChatMessage", message => {
+  // 3D Roll Diagnostics
+  if (message.isContentVisible && message.rolls?.length) console.log("[MG 3D Roll] Chat roll received", {
+    rollCount: message.rolls.length, diceSoNice: !!game.dice3d
+  });
   if (!message.isContentVisible || game.dice3d) return;
   const rolls = message.rolls;
   if (!rolls?.length) return;

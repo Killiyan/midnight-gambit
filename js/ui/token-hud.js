@@ -1,8 +1,10 @@
 import { activeDebuffs, changeDebuff, definitions, isAutomaticTrackDebuff, renderCard } from "./debuffs.js";
 import { mgGetActorCurrentStrainCapacity } from "./mg-ui.js";
 import { mgGetStrainRollEffects } from "../roll-utils.js";
+import { canShowRangeBands, rangeBandsVisible, toggleRangeBands } from "./range-bands.js";
 
 const TRACK_ICONS = { mortal: "fa-mortal-strain", soul: "fa-soul-strain" };
+const TRACK_MAX = 5;
 const bindings = new WeakMap();
 const escape = value => String(value).replace(/[&<>"']/g, character =>
 	({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -13,12 +15,20 @@ function control(action, icon, label, attributes = "") {
 	</button>`;
 }
 
+function canViewTokenHud(actor) {
+	return Boolean(actor?.testUserPermission(game.user, "OBSERVER"));
+}
+
 function refresh(hud) {
 	const binding = bindings.get(hud);
 	const token = hud.object;
-	if (!binding?.panel.isConnected || binding.token !== token || !token.actor) return;
+	if (!binding?.panel.isConnected || binding.token !== token) return;
 	const { panel, native } = binding;
 	const actor = token.actor;
+	if (!canViewTokenHud(actor)) {
+		panel.replaceChildren();
+		return;
+	}
 	const library = definitions();
 	const active = activeDebuffs(actor, library);
 	const activeIds = new Set(active.map(({ id }) => id));
@@ -35,15 +45,17 @@ function refresh(hud) {
 			${Object.entries(TRACK_ICONS).map(([track, icon]) => {
 				const capacity = mgGetActorCurrentStrainCapacity(actor, track);
 				const damage = mgGetStrainRollEffects(actor, track).track;
-				const label = `${track === "mortal" ? "Mortal" : "Soul"} Capacity ${capacity}, Track damage ${damage}`;
-				return `<span title="${label}" aria-label="${label}"><i class="fa-kit ${icon}" aria-hidden="true"></i> ${capacity} / ${damage}</span>`;
+				const remaining = Math.max(0, TRACK_MAX - damage);
+				const label = `${track === "mortal" ? "Mortal" : "Soul"} Capacity ${capacity}, Track remaining ${remaining} of ${TRACK_MAX}`;
+				return `<span title="${label}" aria-label="${label}"><i class="fa-kit ${icon}" aria-hidden="true"></i> ${capacity} / ${remaining}</span>`;
 			}).join("")}
 		</div>
 		<div class="mg-token-actions">
-			${native.visibility ? control("visibility", "fa-solid fa-eye-slash", "Toggle token visibility",
+			${actor.isOwner && native.visibility ? control("visibility", "fa-solid fa-eye-slash", "Toggle token visibility",
 				`aria-pressed="${token.document.hidden}"`) : ""}
-			${native.config ? control("config", "fa-solid fa-gear", "Token settings") : ""}
+			${actor.isOwner && native.config ? control("config", "fa-solid fa-gear", "Token settings") : ""}
 			${control("grid", "fa-solid fa-angles-down", "Debuffs", `aria-expanded="${binding.gridOpen}"`)}
+			${canShowRangeBands(token) ? control("range", "fa-solid fa-bullseye", "Range Bands", `aria-pressed="${rangeBandsVisible(token)}"`) : ""}
 			${binding.gridOpen ? `<div class="mg-token-debuff-grid mg-debuff-grid" role="group" aria-label="Apply debuffs">
 				${library.map(({ id, name, icon }) => `<button type="button" data-mg-token-action="toggle" data-debuff-id="${escape(id)}"
 					title="${escape(name)}" aria-label="${escape(name)}" aria-pressed="${activeIds.has(id)}"
@@ -110,10 +122,16 @@ Hooks.on("renderTokenHUD", (hud, html) => {
 	panel.addEventListener("click", async event => {
 		const button = event.target.closest("[data-mg-token-action]");
 		if (!button || button.getAttribute("aria-disabled") === "true" || hud.object !== binding.token) return;
+		if (!canViewTokenHud(binding.token.actor)) return;
 		event.stopPropagation();
 		const { mgTokenAction: action, debuffId: id } = button.dataset;
 		if (native[action]) {
-			native[action].click();
+			if (binding.token.actor.isOwner) native[action].click();
+			return;
+		}
+		if (action === "range") {
+			toggleRangeBands(binding.token);
+			button.setAttribute("aria-pressed", String(rangeBandsVisible(binding.token)));
 			return;
 		}
 		if (action === "grid") binding.gridOpen = !binding.gridOpen;
@@ -132,6 +150,7 @@ Hooks.on("renderTokenHUD", (hud, html) => {
 		if (action === "preview") binding.preview = binding.preview === id ? undefined : id;
 		if (action === "close") binding.preview = undefined;
 		if (action === "toggle") {
+			if (!binding.token.actor.isOwner) return;
 			try {
 				await changeDebuff(binding.token.actor, id, "toggle");
 			} catch (error) {
@@ -155,7 +174,7 @@ function syncSelectedTokenHud() {
 	if (!hud) return;
 	const controlled = canvas.tokens?.controlled ?? [];
 	const token = controlled.length === 1 ? controlled[0] : null;
-	if (token?.actor && token._canHUD(game.user)) {
+	if (token && canViewTokenHud(token.actor) && token._canHUD(game.user)) {
 		if (hud.object !== token) hud.bind(token);
 	} else if (hud.object && !controlled.includes(hud.object)) {
 		hud.clear();
@@ -164,6 +183,22 @@ function syncSelectedTokenHud() {
 
 Hooks.once("init", () => {
 	CONFIG.Token.objectClass = class MidnightGambitToken extends CONFIG.Token.objectClass {
+		_canHUD(user, event) {
+			return super._canHUD(user, event) || (!canvas.controls.ruler.active && canShowRangeBands(this, user));
+		}
+
+		_onClickRight(event) {
+			// An Observer may open a read-only HUD, but must not control the token.
+			if (!this.actor?.isOwner && canShowRangeBands(this)) {
+				const hud = this.layer.hud;
+				if (hud.object === this) hud.clear();
+				else hud.bind(this);
+				event.stopPropagation();
+				return;
+			}
+			return super._onClickRight(event);
+		}
+
 		_onClickLeft(event) {
 			const alreadySelected = this.controlled && !event.shiftKey && game.activeTool !== "target";
 			const result = super._onClickLeft(event);
@@ -175,7 +210,15 @@ Hooks.once("init", () => {
 });
 
 Hooks.on("controlToken", () => queueMicrotask(syncSelectedTokenHud));
+Hooks.on("refreshToken", (token, flags) => {
+	const hud = canvas?.hud?.token;
+	if (hud?.object === token && (flags.refreshPosition || flags.refreshSize)) {
+		hud.setPosition();
+	}
+});
 Hooks.on("updateActor", actor => refreshCurrentHud(actor));
+Hooks.on("updateScene", scene => { if (scene === canvas.scene) refreshCurrentHud(); });
+Hooks.on("updateUser", user => { if (user.id === game.user.id) refreshCurrentHud(); });
 Hooks.on("updateToken", token => {
 	const hud = canvas?.hud?.token;
 	if (hud?.object?.document === token) refresh(hud);

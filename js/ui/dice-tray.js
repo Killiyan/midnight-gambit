@@ -469,7 +469,8 @@ export function stepDice(dice) {
 /* Precomputed Throw and Static Fallback
 ==============================================================================================================================================*/
 // Record the frames before playback. Retries handle throws that fail to settle, with a static landing as the fallback.
-export function planDiceRoll(pools, width, height, reducedMotion) {
+// 3D Roll Diagnostics: optional final callback reports each simulation attempt.
+export function planDiceRoll(pools, width, height, reducedMotion, diagnostic) {
   if (!reducedMotion) {
     for (let attempt = 0; attempt < 3; attempt++) {
       const dice = createDiceTray(pools, width, height, false);
@@ -488,6 +489,9 @@ export function planDiceRoll(pools, width, height, reducedMotion) {
         stepDice(simulation);
         frames.push(simulation.map(({p, q}) => ({p, q})));
       }
+      // 3D Roll Diagnostics
+      diagnostic?.("Physics attempt completed", {attempt: attempt + 1, frames: frames.length,
+        unsettled: simulation.filter(die => !die.asleep).length});
       if (simulation.every(die => die.asleep)) {
         // Shape symmetries preserve the hull. Put the rolled mark on the winning
         // physical face before playback and keep it attached during interaction.

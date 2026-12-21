@@ -1,5 +1,26 @@
 /* Token HUD
 ----------------------------------------------------------------------*/
+:root {
+	--mg-range-short: #{$mg-green};
+	--mg-range-medium: #{$mg-blue-3};
+	--mg-range-long: #{$mg-blue-4};
+}
+
+/* Range Band Scene Configuration
+----------------------------------------------------------------------*/
+#scene-config .mg-range-band-settings {
+	.mg-range-band-fields {
+		display: flex;
+		flex-direction: column;
+		gap: .5rem;
+		width: 100%;
+
+		&[hidden] {
+			display: none;
+		}
+	}
+}
+
 #token-hud .mg-token-hud-content {
 	position: absolute;
 	inset: 0;
@@ -82,6 +103,9 @@
 		&[aria-pressed="true"] {
 			color: $mg-green;
 			border-color: $mg-green;
+			&[data-mg-token-action="range"] i {
+				color: $mg-green;
+			}
 		}
 	}
 
